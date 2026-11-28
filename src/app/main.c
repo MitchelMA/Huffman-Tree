@@ -21,7 +21,51 @@ static command_tree_s command_builder();
 static int handle_compress(const command_s* command);
 static int handle_decompress(const command_s* command);
 
-int main(int argc, const char* argv[])
+int main()
+{
+    bitarray bit_arr1 = {0};
+    bitarray bit_arr2 = {0};
+
+    bitarray_init_in_mem(&bit_arr1);
+    bitarray_init_in_mem(&bit_arr2);
+
+    bitarray_append_bit(&bit_arr1, 1);
+    bitarray_append_bit(&bit_arr1, 0);
+    bitarray_append_bit(&bit_arr1, 1);
+
+    bitarray_append_bit(&bit_arr2, 0);
+    bitarray_append_bit(&bit_arr2, 0);
+    bitarray_append_bit(&bit_arr2, 0);
+    bitarray_append_bit(&bit_arr2, 0);
+    bitarray_append_bit(&bit_arr2, 0);
+
+    bitarray_append_bit(&bit_arr2, 1);
+    bitarray_append_bit(&bit_arr2, 0);
+    // bitarray_append_bit(&bit_arr2, 1);
+
+    assert(bitarray_length(&bit_arr1) == 3);
+    bitarray_append_bitarray(&bit_arr1, &bit_arr2);
+    assert(bitarray_length(&bit_arr1) == 10);
+    bitarray_append_bit(&bit_arr1, 1);
+    assert(bitarray_length(&bit_arr1) == 11);
+
+    assert(bitarray_value_at(&bit_arr1, 0) == 1);
+    assert(bitarray_value_at(&bit_arr1, 1) == 0);
+    assert(bitarray_value_at(&bit_arr1, 2) == 1);
+
+
+    assert(bitarray_value_at(&bit_arr1, 8)  == 1);
+    assert(bitarray_value_at(&bit_arr1, 9)  == 0);
+    assert(bitarray_value_at(&bit_arr1, 10) == 1);
+    // assert(bitarray_value_at(&bit_arr1, 11) == 0);
+
+    bitarray_clean(&bit_arr1);
+    bitarray_clean(&bit_arr2);
+
+    return EXIT_SUCCESS;
+}
+
+int main1(int argc, const char* argv[])
 {
     setlocale(LC_ALL, "");
 

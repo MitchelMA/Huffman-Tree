@@ -20,6 +20,8 @@
 #define MASK_FROM_RIGHT_(TYPE, BITS_ON) ((((TYPE)1) << (BITS_ON)) - 1)
 #define MASK_FROM_LEFT_(TYPE, BITS_ON) (~MASK_FROM_RIGHT_(TYPE, BIT_COUNT_(TYPE) - (BITS_ON)))
 
+#define MASK_COMBINATION_(A_, B_) ((A_) << 1 | (B_))
+
 #define FAIL_ASSERT(MSG) assert(0 && MSG)
 #define SWITCH_EXHAUST_DEFAULT FAIL_ASSERT("This case should not be reached: the bitarray is of unkown kind")
 #define TODO(MSG) FAIL_ASSERT(MSG)
@@ -32,6 +34,8 @@ static bool bitarray_append_bit_impl__io_(bitarray* bitarray, bool value);
 
 static int64_t bitarray_append_bits_impl__mem_(bitarray* bitarray, bitarray_length_t count, const bool* buffer);
 static int64_t bitarray_append_bits_impl__io_(bitarray* bitarray, bitarray_length_t count, const bool* buffer);
+
+static bool bitarray_append_bitarray_impl__mem_mem_(bitarray* dst_bitarray, const bitarray* src_bitarray);
 
 static int bitarray_value_at_impl__mem_(const bitarray* bitarray, bitarray_length_t index);
 static int bitarray_value_at_impl__io_(const bitarray* bitarray, bitarray_length_t index);
@@ -154,6 +158,39 @@ bitarray_append_bits(
         case BITARRAY_IO_BUFFERED:
             ret = bitarray_append_bits_impl__io_(bitarray, count, buffer);
         break;
+        default:
+            SWITCH_EXHAUST_DEFAULT;
+        break;
+    }
+
+    return ret;
+}
+
+bool
+bitarray_append_bitarray(
+    bitarray* const       dst_bitarray,
+    const bitarray* const src_bitarray
+)
+{
+    bool ret = false;
+
+    if (dst_bitarray == NULL || src_bitarray == NULL || bitarray_length(src_bitarray) == 0)
+        return ret;
+
+    switch (MASK_COMBINATION_(dst_bitarray->kind, src_bitarray->kind))
+    {
+        case MASK_COMBINATION_(BITARRAY_IN_MEM, BITARRAY_IN_MEM):
+            ret = bitarray_append_bitarray_impl__mem_mem_(dst_bitarray, src_bitarray);
+            break;
+        case MASK_COMBINATION_(BITARRAY_IN_MEM, BITARRAY_IO_BUFFERED):
+            TODO("in-mem <- io-buff not implemented");
+            break;
+        case MASK_COMBINATION_(BITARRAY_IO_BUFFERED, BITARRAY_IN_MEM):
+            TODO("io-buff <- in-mem not implemented");
+            break;
+        case MASK_COMBINATION_(BITARRAY_IO_BUFFERED, BITARRAY_IO_BUFFERED):
+            TODO("io-buff <- io-buff not implemented");
+            break;
         default:
             SWITCH_EXHAUST_DEFAULT;
         break;
@@ -471,6 +508,71 @@ bitarray_append_bits_impl__io_(
     }
 
     return written;
+}
+
+bool
+bitarray_append_bitarray_impl__mem_mem_(
+    bitarray* const       dst_bitarray,
+    const bitarray* const src_bitarray
+)
+{
+    const uint8_t empty_container_value = 0;
+    const uint8_t start_dst_offset = dst_bitarray->in_mem.bit_offset;
+    const uint8_t start_src_offset = src_bitarray->in_mem.bit_offset;
+    vector_t* const dst_vector     = dst_bitarray->in_mem.content;
+    vector_t* const src_vector     = src_bitarray->in_mem.content;
+
+    const size_t src_length  = vector_get_elem_count(src_vector);
+    size_t src_index   = 0;
+    size_t copy_action = 0;
+
+    const uint8_t even_r_shift   = start_dst_offset;
+    const uint8_t uneven_l_shift = BITS_IN_BYTE_ - start_dst_offset;
+
+    if (start_dst_offset == 0)
+    {
+        vector_append_to(dst_vector, src_vector, 0, 0);
+        dst_bitarray->in_mem.bit_offset = start_src_offset;
+        return true;
+    }
+
+    // Get the working container
+    const uint8_t* src_container = NULL;
+    vector_elem_at(src_vector, src_index, (void**)&src_container);
+
+    while (src_index < src_length)
+    {
+        // Get the dest container
+        uint8_t* dst_container = NULL;
+        vector_elem_at(dst_vector, vector_get_elem_count(dst_vector) - 1, (void**)&dst_container);
+
+        // Uneven
+        if (copy_action & 1)
+        {
+            *dst_container |= (*src_container << uneven_l_shift);
+            dst_bitarray->in_mem.bit_offset += start_dst_offset;
+
+            src_index++;
+            if (src_index >= src_length)
+                break;
+
+            vector_elem_at(src_vector, src_index, (void**)&src_container);
+        }
+        // Even
+        else {
+            *dst_container |= (*src_container >> even_r_shift);
+            dst_bitarray->in_mem.bit_offset += BITS_IN_BYTE_ - start_dst_offset;
+        }
+
+        if (dst_bitarray->in_mem.bit_offset <= 0)
+            vector_append(dst_vector, (void**)&empty_container_value);
+
+        copy_action++;
+    }
+
+    dst_bitarray->in_mem.bit_offset = (start_dst_offset + start_src_offset) % BITS_IN_BYTE_;
+
+    return true;
 }
 
 int
