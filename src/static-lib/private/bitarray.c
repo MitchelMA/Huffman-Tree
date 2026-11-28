@@ -516,7 +516,6 @@ bitarray_append_bitarray_impl__mem_mem_(
     const bitarray* const src_bitarray
 )
 {
-    const uint8_t empty_container_value = 0;
     const uint8_t start_dst_offset = dst_bitarray->in_mem.bit_offset;
     const uint8_t start_src_offset = src_bitarray->in_mem.bit_offset;
     vector_t* const dst_vector     = dst_bitarray->in_mem.content;
@@ -524,7 +523,6 @@ bitarray_append_bitarray_impl__mem_mem_(
 
     const size_t src_length  = vector_get_elem_count(src_vector);
     size_t src_index   = 0;
-    size_t copy_action = 0;
 
     const uint8_t even_r_shift   = start_dst_offset;
     const uint8_t uneven_l_shift = BITS_IN_BYTE_ - start_dst_offset;
@@ -536,38 +534,21 @@ bitarray_append_bitarray_impl__mem_mem_(
         return true;
     }
 
-    // Get the working container
-    const uint8_t* src_container = NULL;
-    vector_elem_at(src_vector, src_index, (void**)&src_container);
-
     while (src_index < src_length)
     {
+        // Get the src container
+        const uint8_t* src_container = NULL;
+        vector_elem_at(src_vector, src_index, (void**)&src_container);
+        
         // Get the dest container
         uint8_t* dst_container = NULL;
         vector_elem_at(dst_vector, vector_get_elem_count(dst_vector) - 1, (void**)&dst_container);
 
-        // Uneven
-        if (copy_action & 1)
-        {
-            *dst_container |= (*src_container << uneven_l_shift);
-            dst_bitarray->in_mem.bit_offset += start_dst_offset;
+        *dst_container |= (*src_container >> even_r_shift);
 
-            src_index++;
-            if (src_index >= src_length)
-                break;
-
-            vector_elem_at(src_vector, src_index, (void**)&src_container);
-        }
-        // Even
-        else {
-            *dst_container |= (*src_container >> even_r_shift);
-            dst_bitarray->in_mem.bit_offset += BITS_IN_BYTE_ - start_dst_offset;
-        }
-
-        if (dst_bitarray->in_mem.bit_offset <= 0)
-            vector_append(dst_vector, (void**)&empty_container_value);
-
-        copy_action++;
+        const uint8_t remainder = (*src_container << uneven_l_shift);
+        vector_append(dst_vector, (void*)&remainder);
+        src_index++;
     }
 
     dst_bitarray->in_mem.bit_offset = (start_dst_offset + start_src_offset) % BITS_IN_BYTE_;
