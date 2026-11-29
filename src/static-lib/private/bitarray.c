@@ -36,6 +36,7 @@ static int64_t bitarray_append_bits_impl__mem_(bitarray* bitarray, bitarray_leng
 static int64_t bitarray_append_bits_impl__io_(bitarray* bitarray, bitarray_length_t count, const bool* buffer);
 
 static bool bitarray_append_bitarray_impl__mem_mem_(bitarray* dst_bitarray, const bitarray* src_bitarray);
+static bool bitarray_append_bitarray_impl__mem_io_ (bitarray* dst_bitarray, const bitarray* src_bitarray);
 
 static int bitarray_value_at_impl__mem_(const bitarray* bitarray, bitarray_length_t index);
 static int bitarray_value_at_impl__io_(const bitarray* bitarray, bitarray_length_t index);
@@ -183,7 +184,8 @@ bitarray_append_bitarray(
             ret = bitarray_append_bitarray_impl__mem_mem_(dst_bitarray, src_bitarray);
             break;
         case MASK_COMBINATION_(BITARRAY_IN_MEM, BITARRAY_IO_BUFFERED):
-            TODO("in-mem <- io-buff not implemented");
+            ret = bitarray_append_bitarray_impl__mem_io_(dst_bitarray, src_bitarray);
+            // TODO("in-mem <- io-buff not implemented");
             break;
         case MASK_COMBINATION_(BITARRAY_IO_BUFFERED, BITARRAY_IN_MEM):
             TODO("io-buff <- in-mem not implemented");
@@ -524,8 +526,8 @@ bitarray_append_bitarray_impl__mem_mem_(
     const size_t src_length  = vector_get_elem_count(src_vector);
     size_t src_index   = 0;
 
-    const uint8_t even_r_shift   = start_dst_offset;
-    const uint8_t uneven_l_shift = BITS_IN_BYTE_ - start_dst_offset;
+    const uint8_t initial_r_shift   = start_dst_offset;
+    const uint8_t remainder_l_shift = BITS_IN_BYTE_ - start_dst_offset;
 
     if (start_dst_offset == 0)
     {
@@ -544,11 +546,96 @@ bitarray_append_bitarray_impl__mem_mem_(
         uint8_t* dst_container = NULL;
         vector_elem_at(dst_vector, vector_get_elem_count(dst_vector) - 1, (void**)&dst_container);
 
-        *dst_container |= (*src_container >> even_r_shift);
+        *dst_container |= (*src_container >> initial_r_shift);
 
-        const uint8_t remainder = (*src_container << uneven_l_shift);
-        vector_append(dst_vector, (void*)&remainder);
+        if (src_length - src_index > 1)
+        {
+            const uint8_t remainder = (*src_container << remainder_l_shift);
+            vector_append(dst_vector, (void*)&remainder);
+        }
+
         src_index++;
+    }
+
+    const uint8_t check_offset = start_src_offset != 0 ? start_src_offset : 8;
+    if (start_dst_offset + check_offset > BITS_IN_BYTE_)
+    {
+        const uint8_t* src_container = NULL;
+        vector_elem_at(src_vector, vector_get_elem_count(src_vector) - 1, (void**)&src_container);
+
+        const uint8_t remainder = (*src_container << remainder_l_shift);
+        vector_append(dst_vector, (void*)&remainder);
+    }
+
+    dst_bitarray->in_mem.bit_offset = (start_dst_offset + start_src_offset) % BITS_IN_BYTE_;
+
+    return true;
+}
+
+bool
+bitarray_append_bitarray_impl__mem_io_(
+    bitarray* const       dst_bitarray,
+    const bitarray* const src_bitarray
+)
+{
+    const uint8_t start_dst_offset = dst_bitarray->in_mem.bit_offset;
+    const uint8_t start_src_offset = src_bitarray->buffered.bit_offset;
+    vector_t* const dst_vector     = dst_bitarray->in_mem.content;
+    FILE* const src_file           = src_bitarray->buffered.file;
+
+    const uint8_t initial_r_shift   = start_dst_offset;
+    const uint8_t remainder_l_shift = BITS_IN_BYTE_ - start_dst_offset;
+
+    const long initial = stream_begin(src_file);
+    int symb = EOF;
+
+    if (start_dst_offset == 0)
+    {
+        while ((symb = fgetc(src_file)) != EOF)
+        {
+            const uint8_t byte_value = (uint8_t) symb;
+            vector_append(dst_vector, (void*) &byte_value);
+        }
+
+        dst_bitarray->in_mem.bit_offset = start_src_offset;
+        if (dst_bitarray->in_mem.bit_offset > 0)
+            vector_append(dst_vector, (void*) &src_bitarray->buffered.io_buffer);
+
+        // Restore initial position
+        stream_towards(src_file, initial, SEEK_SET);
+        return true;
+    }
+
+    while ((symb = fgetc(src_file)) != EOF)
+    {
+        const uint8_t byte_value = (uint8_t) symb;
+
+        // Get the dest container
+        uint8_t* dst_container = NULL;
+        vector_elem_at(dst_vector, vector_get_elem_count(dst_vector) - 1, (void**) &dst_container);
+
+        *dst_container |= (byte_value >> initial_r_shift);
+
+        const uint8_t remainder = (byte_value << remainder_l_shift);
+        vector_append(dst_vector, (void*)&remainder);
+    }
+
+    stream_towards(src_file, initial, SEEK_SET);
+
+    // Manage the src-bitarray buffer to correctly write the non-flushed data into the vector
+    if (start_src_offset > 0)
+    {
+        // Get the dest container
+        uint8_t* dst_container = NULL;
+        vector_elem_at(dst_vector, vector_get_elem_count(dst_vector) - 1, (void**) &dst_container);
+
+        *dst_container |= (src_bitarray->buffered.io_buffer >> initial_r_shift);
+
+        if (start_src_offset > (BITS_IN_BYTE_ - start_dst_offset))
+        {
+            const uint8_t remainder = (src_bitarray->buffered.io_buffer << remainder_l_shift);
+            vector_append(dst_vector, (void*)&remainder);
+        }
     }
 
     dst_bitarray->in_mem.bit_offset = (start_dst_offset + start_src_offset) % BITS_IN_BYTE_;
