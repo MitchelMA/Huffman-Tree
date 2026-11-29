@@ -38,6 +38,7 @@ static int64_t bitarray_append_bits_impl__io_(bitarray* bitarray, bitarray_lengt
 static bool bitarray_append_bitarray_impl__mem_mem_(bitarray* dst_bitarray, const bitarray* src_bitarray);
 static bool bitarray_append_bitarray_impl__mem_io_ (bitarray* dst_bitarray, const bitarray* src_bitarray);
 static bool bitarray_append_bitarray_impl__io_mem_ (bitarray* dst_bitarray, const bitarray* src_bitarray);
+static bool bitarray_append_bitarray_impl__io_io_  (bitarray* dst_bitarray, const bitarray* src_bitarray);
 
 static int bitarray_value_at_impl__mem_(const bitarray* bitarray, bitarray_length_t index);
 static int bitarray_value_at_impl__io_(const bitarray* bitarray, bitarray_length_t index);
@@ -191,7 +192,7 @@ bitarray_append_bitarray(
             ret = bitarray_append_bitarray_impl__io_mem_(dst_bitarray, src_bitarray);
             break;
         case MASK_COMBINATION_(BITARRAY_IO_BUFFERED, BITARRAY_IO_BUFFERED):
-            TODO("io-buff <- io-buff not implemented");
+            ret = bitarray_append_bitarray_impl__io_io_(dst_bitarray, src_bitarray);
             break;
         default:
             SWITCH_EXHAUST_DEFAULT;
@@ -660,6 +661,8 @@ bitarray_append_bitarray_impl__io_mem_(
     {
         const uint8_t* const raw_data = (uint8_t*) vector_get_start_addr_(src_vector);
         const size_t written          = fwrite(raw_data, sizeof(uint8_t), src_length - 1, dst_file);
+
+        UNUSED(written);
         assert(written == src_length - 1);
 
         dst_bitarray->buffered.bit_offset = start_src_offset;
@@ -695,10 +698,69 @@ bitarray_append_bitarray_impl__io_mem_(
     *dst_container |= (*src_container >> initial_r_shift);
 
     const uint8_t check_offset = start_src_offset != 0 ? start_src_offset : BITS_IN_BYTE_;
-    if (start_dst_offset + check_offset > BITS_IN_BYTE_)
+    if (check_offset >= (BITS_IN_BYTE_ - start_dst_offset))
     {
         bitarray_flush_impl__io_(dst_bitarray);
-        *dst_container = (*src_container << remainder_l_shift);
+        if (start_dst_offset + check_offset > BITS_IN_BYTE_)
+            *dst_container = (*src_container << remainder_l_shift);
+    }
+
+    dst_bitarray->buffered.bit_offset = (start_dst_offset + start_src_offset) % BITS_IN_BYTE_;
+
+    return true;
+}
+
+bool
+bitarray_append_bitarray_impl__io_io_(
+    bitarray* const       dst_bitarray,
+    const bitarray* const src_bitarray
+)
+{
+    const uint8_t start_dst_offset = dst_bitarray->buffered.bit_offset;
+    const uint8_t start_src_offset = src_bitarray->buffered.bit_offset;
+    FILE* const dst_file           = dst_bitarray->buffered.file;
+    FILE* const src_file           = src_bitarray->buffered.file;
+
+    const uint8_t initial_r_shift   = start_dst_offset;
+    const uint8_t remainder_l_shift = BITS_IN_BYTE_ - start_dst_offset;
+
+    int symb = EOF;
+    const long initial = stream_begin(src_file);
+
+    if (start_dst_offset == 0)
+    {
+        while ((symb = getc(src_file)) != EOF)
+            putc((int) (uint8_t) symb, dst_file);
+
+        dst_bitarray->buffered.io_buffer  = src_bitarray->buffered.io_buffer;
+        dst_bitarray->buffered.bit_offset = start_src_offset;
+
+        stream_towards(src_file, initial, SEEK_SET);
+
+        return true;
+    }
+
+    uint8_t* dst_container = &dst_bitarray->buffered.io_buffer;
+    while ((symb = getc(src_file)) != EOF)
+    {
+        const uint8_t byte_value = (uint8_t) symb;
+        *dst_container |= (byte_value >> initial_r_shift);
+        bitarray_flush_impl__io_(dst_bitarray);
+        *dst_container = (byte_value << remainder_l_shift);
+    }
+
+    stream_towards(src_file, initial, SEEK_SET);
+
+    if (start_src_offset > 0)
+    {
+        *dst_container |= (src_bitarray->buffered.io_buffer >> initial_r_shift);
+
+        if (start_src_offset >= (BITS_IN_BYTE_ - start_dst_offset))
+        {
+            bitarray_flush_impl__io_(dst_bitarray);
+            if (start_src_offset > (BITS_IN_BYTE_ - start_dst_offset))
+                *dst_container = (src_bitarray->buffered.io_buffer << remainder_l_shift);
+        }
     }
 
     dst_bitarray->buffered.bit_offset = (start_dst_offset + start_src_offset) % BITS_IN_BYTE_;

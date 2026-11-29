@@ -31,16 +31,16 @@ int main()
 
     // bitarray_init_in_mem(&bit_arr1);
     bitarray_init_io_buffered(&bit_arr1, bit_arr1_buffer);
-    bitarray_init_in_mem(&bit_arr2);
-    // bitarray_init_io_buffered(&bit_arr2, bit_arr2_buffer);
+    // bitarray_init_in_mem(&bit_arr2);
+    bitarray_init_io_buffered(&bit_arr2, bit_arr2_buffer);
 
     bitarray_append_bit(&bit_arr1, 1);
-    bitarray_append_bit(&bit_arr1, 0);
-    bitarray_append_bit(&bit_arr1, 1);
-    bitarray_append_bit(&bit_arr1, 0);
-    bitarray_append_bit(&bit_arr1, 0);
-    bitarray_append_bit(&bit_arr1, 1);
-    bitarray_append_bit(&bit_arr1, 0);
+    // bitarray_append_bit(&bit_arr1, 0);
+    // bitarray_append_bit(&bit_arr1, 1);
+    // bitarray_append_bit(&bit_arr1, 0);
+    // bitarray_append_bit(&bit_arr1, 0);
+    // bitarray_append_bit(&bit_arr1, 1);
+    // bitarray_append_bit(&bit_arr1, 0);
 
     bitarray_append_bit(&bit_arr2, 1);
     bitarray_append_bit(&bit_arr2, 0);
@@ -58,7 +58,7 @@ int main()
     // assert(bitarray_length(&bit_arr1) == 10);
     bitarray_append_bit(&bit_arr1, 1);
     // assert(bitarray_length(&bit_arr1) == 11);
-    assert(bitarray_length(&bit_arr1) == 15);
+    assert(bitarray_length(&bit_arr1) == 9);
 
     // assert(bitarray_value_at(&bit_arr1, 0) == 1);
     // assert(bitarray_value_at(&bit_arr1, 1) == 0);
