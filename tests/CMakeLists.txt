@@ -16,6 +16,9 @@ target_link_libraries(${PROJECT_NAME}-tests
     PUBLIC
     ${PROJECT_NAME}-static)
 
+set_target_properties(${PROJECT_NAME}-tests
+    PROPERTIES EXCLUDE_FROM_DEFAULT_BUILD_RELEASE TRUE)
+
 foreach (_test ${test_name_sources})
     get_filename_component(TName ${_test} NAME_WE)
     add_test (NAME ${TName} COMMAND ${PROJECT_NAME}-tests ${TName})
