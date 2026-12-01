@@ -23,55 +23,34 @@ static int handle_decompress(const command_s* command);
 
 int main()
 {
-    FILE* bit_arr1_buffer = open_file_write("bit_arr1");
-    FILE* bit_arr2_buffer = open_file_write("bit_arr2");
+
+    bool bits1[2] = {0, 1};
+    bool bits2[6] = {1, 0, 1, 0, 0, 1};
 
     bitarray bit_arr1 = {0};
     bitarray bit_arr2 = {0};
 
-    // bitarray_init_in_mem(&bit_arr1);
-    bitarray_init_io_buffered(&bit_arr1, bit_arr1_buffer);
-    // bitarray_init_in_mem(&bit_arr2);
-    bitarray_init_io_buffered(&bit_arr2, bit_arr2_buffer);
+    bitarray_init_in_mem(&bit_arr1);
+    bitarray_init_in_mem(&bit_arr2);
 
-    bitarray_append_bit(&bit_arr1, 1);
-    // bitarray_append_bit(&bit_arr1, 0);
-    // bitarray_append_bit(&bit_arr1, 1);
-    // bitarray_append_bit(&bit_arr1, 0);
-    // bitarray_append_bit(&bit_arr1, 0);
-    // bitarray_append_bit(&bit_arr1, 1);
-    // bitarray_append_bit(&bit_arr1, 0);
+    assert(bitarray_append_bitarray(&bit_arr1, &bit_arr2) == false);
+    assert(bitarray_length(&bit_arr1) == 0);
 
-    bitarray_append_bit(&bit_arr2, 1);
-    bitarray_append_bit(&bit_arr2, 0);
-    bitarray_append_bit(&bit_arr2, 1);
-    bitarray_append_bit(&bit_arr2, 0);
-    bitarray_append_bit(&bit_arr2, 0);
+    assert(bitarray_append_bits(&bit_arr1, 2, bits1) == 2);
+    assert(bitarray_append_bits(&bit_arr2, 6, bits2) == 6);
 
-    bitarray_append_bit(&bit_arr2, 1);
-    bitarray_append_bit(&bit_arr2, 0);
-    // bitarray_append_bit(&bit_arr2, 1);
-    // bitarray_append_bit(&bit_arr2, 1);
+    assert(bitarray_append_bitarray(&bit_arr1, &bit_arr2) == true);
 
-    // assert(bitarray_length(&bit_arr1) == 3);
-    bitarray_append_bitarray(&bit_arr1, &bit_arr2);
-    // assert(bitarray_length(&bit_arr1) == 10);
-    bitarray_append_bit(&bit_arr1, 1);
-    // assert(bitarray_length(&bit_arr1) == 11);
+    assert(bitarray_length(&bit_arr1) == 8);
+    assert(bitarray_append_bit(&bit_arr1, 1) == true);
     assert(bitarray_length(&bit_arr1) == 9);
-
-    // assert(bitarray_value_at(&bit_arr1, 0) == 1);
-    // assert(bitarray_value_at(&bit_arr1, 1) == 0);
-    // assert(bitarray_value_at(&bit_arr1, 2) == 1);
-
-
-    // assert(bitarray_value_at(&bit_arr1, 8)  == 1);
-    // assert(bitarray_value_at(&bit_arr1, 9)  == 0);
-    // assert(bitarray_value_at(&bit_arr1, 10) == 1);
-    // assert(bitarray_value_at(&bit_arr1, 11) == 0);
+    assert(bitarray_length(&bit_arr2) == 6);
 
     bitarray_clean(&bit_arr1);
     bitarray_clean(&bit_arr2);
+
+    FILE* bit_arr1_buffer = open_file_write("bit_arr1");
+    FILE* bit_arr2_buffer = open_file_write("bit_arr2");
 
     return EXIT_SUCCESS;
 }
