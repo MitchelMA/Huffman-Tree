@@ -21,36 +21,82 @@ static command_tree_s command_builder();
 static int handle_compress(const command_s* command);
 static int handle_decompress(const command_s* command);
 
+void act(bitarray* bit1, bitarray* bit2)
+{
+    #define bits1_length 26
+    #define bits2_length 9
+
+    bool bits1[bits1_length] = {1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1};
+    bool bits2[bits2_length] = {0, 1, 0, 1, 1, 0, 1, 0, 0};
+
+    assert(bitarray_append_bitarray(bit1, bit2) == false);
+    assert(bitarray_length(bit1) == 0);
+
+    assert(bitarray_append_bits(bit1, bits1_length, bits1) == bits1_length);
+    assert(bitarray_append_bits(bit2, bits2_length, bits2) == bits2_length);
+
+    assert(bitarray_append_bitarray(bit1, bit2) == true);
+
+    assert(bitarray_length(bit1) == (bits1_length + bits2_length));
+    assert(bitarray_append_bit(bit1, 1) == true);
+    assert(bitarray_length(bit1) == (bits1_length + bits2_length + 1));
+    assert(bitarray_length(bit2) == (bits2_length));
+
+    #undef bits1_length
+    #undef bits2_length
+}
+
 int main()
 {
-
-    bool bits1[2] = {0, 1};
-    bool bits2[6] = {1, 0, 1, 0, 0, 1};
-
     bitarray bit_arr1 = {0};
     bitarray bit_arr2 = {0};
+
+    // --- in-mem <- in-mem --- //
 
     bitarray_init_in_mem(&bit_arr1);
     bitarray_init_in_mem(&bit_arr2);
 
-    assert(bitarray_append_bitarray(&bit_arr1, &bit_arr2) == false);
-    assert(bitarray_length(&bit_arr1) == 0);
-
-    assert(bitarray_append_bits(&bit_arr1, 2, bits1) == 2);
-    assert(bitarray_append_bits(&bit_arr2, 6, bits2) == 6);
-
-    assert(bitarray_append_bitarray(&bit_arr1, &bit_arr2) == true);
-
-    assert(bitarray_length(&bit_arr1) == 8);
-    assert(bitarray_append_bit(&bit_arr1, 1) == true);
-    assert(bitarray_length(&bit_arr1) == 9);
-    assert(bitarray_length(&bit_arr2) == 6);
+    act(&bit_arr1, &bit_arr2);
 
     bitarray_clean(&bit_arr1);
     bitarray_clean(&bit_arr2);
 
-    FILE* bit_arr1_buffer = open_file_write("bit_arr1");
+    // --- in-mem <- io --- //
+
     FILE* bit_arr2_buffer = open_file_write("bit_arr2");
+
+    bitarray_init_in_mem(&bit_arr1);
+    bitarray_init_io_buffered(&bit_arr2, bit_arr2_buffer);
+
+    act(&bit_arr1, &bit_arr2);
+
+    bitarray_clean(&bit_arr1);
+    bitarray_clean(&bit_arr2);
+
+    // --- io <- in-mem --- //
+
+    FILE* bit_arr1_buffer = open_file_write("bit_arr1");
+
+    bitarray_init_io_buffered(&bit_arr1, bit_arr1_buffer);
+    bitarray_init_in_mem(&bit_arr2);
+
+    act(&bit_arr1, &bit_arr2);
+
+    bitarray_clean(&bit_arr1);
+    bitarray_clean(&bit_arr2);
+
+    // --- io <- io --- //
+
+    bit_arr1_buffer = open_file_write("bit_arr1");
+    bit_arr2_buffer = open_file_write("bit_arr2");
+
+    bitarray_init_io_buffered(&bit_arr1, bit_arr1_buffer);
+    bitarray_init_io_buffered(&bit_arr2, bit_arr2_buffer);
+
+    act(&bit_arr1, &bit_arr2);
+
+    bitarray_clean(&bit_arr1);
+    bitarray_clean(&bit_arr2);
 
     return EXIT_SUCCESS;
 }
