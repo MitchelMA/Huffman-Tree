@@ -60,3 +60,9 @@ FetchContent_MakeAvailable(CCommandArgParser)
 
 add_subdirectory(src/app)
 add_subdirectory(src/static-lib)
+
+if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+    message ("Testing enabled")
+    enable_testing()
+    add_subdirectory(tests)
+endif()
