@@ -156,7 +156,7 @@ huffman_node_path(
     int64_t* const path_length
 )
 {
-    static bool path_array[PATH_ARRAY_LENGTH] = {0};
+    static thread_local bool path_array[PATH_ARRAY_LENGTH] = {0};
 
     *path_length = 0;
     huffman_node_path_impl_(root, val, path_array, path_length);

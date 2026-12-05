@@ -10,10 +10,9 @@
 struct concurrent_thread_data {
     const long   starting_offset;
     const size_t max_read_count;
+    bitarray     output_bitarray;
 
-    huffman_node* const tree_root;
-    bitarray*     const output_bitarray;
-
+    const huffman_node* const tree_root;
     mtx_t* const shared_mutex;
     FILE*  const shared_fp;
 };
