@@ -60,3 +60,8 @@ FetchContent_MakeAvailable(CCommandArgParser)
 
 add_subdirectory(src/app)
 add_subdirectory(src/static-lib)
+
+if (NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+    enable_testing()
+    add_subdirectory(tests)
+endif()
