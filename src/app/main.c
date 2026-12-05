@@ -16,9 +16,13 @@
 #include "bitarray.h"
 #include "io.h"
 #include "header.h"
+#include "threading.h"
 
 static command_tree_s command_builder();
+
 static int handle_compress(const command_s* command);
+static bool parallel_compress(FILE* input_fp, int parallel_threads, const huffman_node* tree_root, bitarray* final_bitarray);
+
 static int handle_decompress(const command_s* command);
 
 int main(int argc, const char* argv[])
@@ -81,10 +85,17 @@ command_builder()
     option_set_name(&buffered_option, "--buffered", 1, "-b");
     option_set_description(&buffered_option, "Wether the processing of compressing or decompressing is done through an io-stream, instead of in-memory");
 
+    option_s parallel_option = {0};
+    int parallel_default_value = 1;
+    option_init(&parallel_option, false, OPTION_TYPE_INT, (void*) &parallel_default_value);
+    option_set_name(&parallel_option, "--parallel", 1, "-p");
+    option_set_description(&parallel_option, "Numeric value to indicate with how many threads the data will be compressed, defaults to 1");
+
     command_s compress_command = {0};
-    command_init(&compress_command, 1);
+    command_init(&compress_command, 2);
     command_set_name(&compress_command, "--compress", 1, "-c");
     command_add_option(&compress_command, &buffered_option);
+    command_add_option(&compress_command, &parallel_option);
 
     command_tree_add_command(&tree, &compress_command);
 
@@ -106,7 +117,8 @@ handle_compress(
     int param_count = 0;
     const char** params = command_get_parameters(command, &param_count);
 
-    const bool is_io_buffered = command_read_bool_option(command, "--buffered");
+    const bool is_io_buffered   = command_read_bool_option(command, "--buffered");
+    const int parallel_threads  = MAX(command_read_int_option(command, "--parallel"), 1);
 
     if (param_count <= 0)
         return EXIT_FAILURE;
@@ -137,6 +149,7 @@ handle_compress(
     strcat(buffer_filename, bitarr_buffer_extension);
 
     printf("output-filename: %s\n", output_filename);
+    printf("thread-count:    %d\n", parallel_threads);
 
     input_fp = open_file_read(input_filename);
 
@@ -173,7 +186,16 @@ handle_compress(
         bitarray_init_in_mem(&data_bit_array);
     }
 
-    huffman_compress_stream(&tree_root, input_fp, &data_bit_array);
+    if (parallel_threads <= 1)
+    {
+        huffman_compress_stream(&tree_root, input_fp, &data_bit_array);
+    }
+    else
+    {
+        // No goto; with multithreading, this is unrecoverable.
+        if (!parallel_compress(input_fp, parallel_threads, &tree_root, &data_bit_array))
+            return EXIT_FAILURE;
+    }
 
     output_fp = open_file_write(output_filename);
     if (output_fp == NULL)
@@ -198,6 +220,75 @@ exit_cleanup_compress:
         remove(buffer_filename);
 
     return exit_code;
+}
+
+bool
+parallel_compress(
+    FILE* const input_fp,
+    const int parallel_threads,
+    const huffman_node* const tree_root,
+    bitarray* const final_bitarray
+)
+{
+    const long total_data_size       = stream_tell_size(input_fp);
+    const long per_thread_size       = total_data_size / parallel_threads;
+    const long last_thread_remainder = total_data_size % parallel_threads;
+
+    mtx_t shared_mutex = {0};
+    mtx_init(&shared_mutex, mtx_plain);
+
+    thrd_t* const threads = malloc(sizeof(thrd_t) * parallel_threads);
+    struct concurrent_thread_data* const thread_data = malloc(sizeof(struct concurrent_thread_data) * parallel_threads);
+
+    // Prepare thread data and create the background threads.
+    for (int i = 0; i < parallel_threads; i++)
+    {
+        const size_t thread_size = i == parallel_threads - 1
+            ? per_thread_size + last_thread_remainder
+            : per_thread_size;
+
+        struct concurrent_thread_data local = {
+            .starting_offset = i * per_thread_size,
+            .max_read_count  = thread_size,
+
+            .tree_root = tree_root,
+            .shared_mutex = &shared_mutex,
+            .shared_fp = input_fp,
+        };
+        bitarray_init_in_mem(&local.output_bitarray);
+
+        memcpy((void*) &thread_data[i], (void*) &local, sizeof(struct concurrent_thread_data));
+
+        int create_result = thrd_create(&threads[i], compress_data_concurrent, (void*) &thread_data[i]);
+
+        if (create_result != thrd_success)
+        {
+            fprintf(stderr, "unable to create thread to compress data\n");
+            return false;
+        }
+    }
+
+    // Wait for the result of the threads in order
+    for (int i = 0; i < parallel_threads; i++)
+    {
+        int result = 0;
+        thrd_join(threads[i], &result);
+
+        if (result != 0)
+        {
+            fprintf(stderr, "Thread exited with non-zero exit-code: %d\n", result);
+            return false;
+        }
+
+        bitarray_append_bitarray(final_bitarray, &thread_data[i].output_bitarray);
+        bitarray_clean(&thread_data[i].output_bitarray);
+    }
+
+    free(threads);
+    free(thread_data);
+    mtx_destroy(&shared_mutex);
+
+    return true;
 }
 
 int

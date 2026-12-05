@@ -124,3 +124,27 @@ stream_tell_remaining_size(
     return end - start;
 }
 
+size_t
+atomic_fread(
+    void* restrict const ptr,
+    const long offset,
+    const size_t size,
+    const size_t n,
+    FILE* restrict const fp,
+    mtx_t* restrict const lock
+)
+{
+    if (mtx_lock(lock) != thrd_success)
+        return 0;
+
+    if (fseek(fp, offset, SEEK_SET) < 0)
+    {
+        mtx_unlock(lock);
+        return 0;
+    }
+
+    size_t result = fread(ptr, size, n, fp);
+
+    mtx_unlock(lock);
+    return result;
+}

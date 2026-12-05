@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 
-static char* temp_buffer[2048] = {0};
+thread_local char* temp_buffer[2048] = {0};
 
 void*
 memrev(
