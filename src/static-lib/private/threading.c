@@ -20,16 +20,16 @@ compress_data_concurrent(
 
     while (read_count < data->max_read_count)
     {
-        size_t move_amount = MIN(data->max_read_count - read_count, READ_BUFFER_SIZE);
+        size_t single_read_amount = MIN(data->max_read_count - read_count, READ_BUFFER_SIZE);
 
         size_t just_read = atomic_fread(read_buffer,
                                         (long) read_count,
                                         sizeof(char),
-                                        move_amount,
+                                        single_read_amount,
                                         data->shared_fp,
                                         data->shared_mutex);
 
-        if (just_read <= move_amount)
+        if (just_read < single_read_amount)
             return 1;
 
         thrd_yield();
