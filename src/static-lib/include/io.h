@@ -2,6 +2,8 @@
 #define HUFFMAN_IO_H
 
 #include <stdio.h>
+#include <stddef.h>
+#include <threads.h>
 #include <stdbool.h>
 
 FILE* open_file_write(const char* filename);
@@ -19,6 +21,8 @@ long stream_begin(FILE* fp);
 long stream_end(FILE* fp);
 long stream_tell_size(FILE* fp);
 long stream_tell_remaining_size(FILE* fp);
+
+size_t atomic_fread(void* restrict ptr, long offset, size_t size, size_t n, FILE* restrict fp, mtx_t* restrict lock);
 
 #endif // !HUFFMAN_IO_H
 
