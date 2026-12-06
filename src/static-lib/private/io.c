@@ -1,5 +1,13 @@
 #include "io.h"
 
+#include <stdlib.h>
+
+#if defined(WIN32)
+#include <process.h>
+#elif defined(__unix__)
+#include <unistd.h>
+#endif // OS-CHECK
+
 static const char* write_mode  = "w+b";
 static const char* append_mode = "a+b";
 static const char* read_mode   = "rb";
@@ -122,6 +130,30 @@ stream_tell_remaining_size(
         return end;
 
     return end - start;
+}
+
+long
+get_process_id()
+{
+#if  defined(_WIN32)
+    return (long) _getpid();
+#elif defined(__unix__)
+    return (long) getpid();
+#endif // OS-CHECK
+}
+
+const char*
+get_temp_folder()
+{
+    const char* folder_name = getenv("TMPDIR");
+    if (folder_name == NULL)
+        folder_name = getenv("TEMPDIR");
+    if (folder_name == NULL)
+        folder_name = getenv("TMP");
+    if (folder_name == NULL)
+        folder_name = getenv("TEMP");
+
+    return folder_name;
 }
 
 size_t

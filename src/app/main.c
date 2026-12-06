@@ -241,7 +241,7 @@ parallel_compress(
     thrd_t* const threads = malloc(sizeof(thrd_t) * parallel_threads);
     struct concurrent_thread_data* const thread_data = malloc(sizeof(struct concurrent_thread_data) * parallel_threads);
 
-    const size_t file_name_length = 100;
+    const size_t file_name_length = 512;
     char* file_names              = NULL;
     FILE** bitarray_buffers       = NULL;
 
@@ -256,11 +256,10 @@ parallel_compress(
     // Prepare thread data and create the background threads.
     for (int i = 0; i < parallel_threads; i++)
     {
-        char* const filename = file_names + i * file_name_length;
-
         if (is_io_buffered)
         {
-            sprintf(filename, "thread_buffer.%d", i);
+            char* const filename = file_names + i * file_name_length;
+            sprintf(filename, "%s/%ld.%d", get_temp_folder(), get_process_id(), i);
             bitarray_buffers[i] = open_file_write(filename);
         }
 
