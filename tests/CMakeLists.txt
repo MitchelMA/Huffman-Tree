@@ -16,8 +16,9 @@ target_link_libraries(${PROJECT_NAME}-tests
     PUBLIC
     ${PROJECT_NAME}-static)
 
-set_target_properties(${PROJECT_NAME}-tests
-    PROPERTIES EXCLUDE_FROM_DEFAULT_BUILD_RELEASE TRUE)
+target_compile_options(${PROJECT_NAME}-tests
+    PRIVATE
+    ${BUILD_PARAMS})
 
 foreach (_test ${test_name_sources})
     get_filename_component(TName ${_test} NAME_WE)

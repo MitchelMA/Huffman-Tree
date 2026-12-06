@@ -9,8 +9,8 @@ thread_local char* temp_buffer[2048] = {0};
 void*
 memrev(
     void* const src,
-    size_t n,
-    size_t size
+    const size_t n,
+    const size_t size
 )
 {
     uintptr_t first = (uintptr_t) src;
