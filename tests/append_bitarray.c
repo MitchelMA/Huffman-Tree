@@ -1,7 +1,7 @@
 #include <stdlib.h>
 #include <assert.h>
 
-#include "helpers.h"
+#include "test_helpers.h"
 #include <io.h>
 #include <bitarray.h>
 
