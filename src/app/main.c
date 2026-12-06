@@ -21,7 +21,7 @@
 static command_tree_s command_builder();
 
 static int handle_compress(const command_s* command);
-static bool parallel_compress(FILE* input_fp, int parallel_threads, const huffman_node* tree_root, bitarray* final_bitarray);
+static bool parallel_compress(bool is_io_buffered, FILE* input_fp, int parallel_threads, const huffman_node* tree_root, bitarray* final_bitarray);
 
 static int handle_decompress(const command_s* command);
 
@@ -193,7 +193,7 @@ handle_compress(
     else
     {
         // No goto; with multithreading, this is unrecoverable.
-        if (!parallel_compress(input_fp, parallel_threads, &tree_root, &data_bit_array))
+        if (!parallel_compress(is_io_buffered, input_fp, parallel_threads, &tree_root, &data_bit_array))
             return EXIT_FAILURE;
     }
 
@@ -224,6 +224,7 @@ exit_cleanup_compress:
 
 bool
 parallel_compress(
+    const bool is_io_buffered,
     FILE* const input_fp,
     const int parallel_threads,
     const huffman_node* const tree_root,
@@ -240,9 +241,29 @@ parallel_compress(
     thrd_t* const threads = malloc(sizeof(thrd_t) * parallel_threads);
     struct concurrent_thread_data* const thread_data = malloc(sizeof(struct concurrent_thread_data) * parallel_threads);
 
+    const size_t file_name_length = 100;
+    char* file_names              = NULL;
+    FILE** bitarray_buffers       = NULL;
+
+    if (is_io_buffered)
+    {
+        // continuous string buffer
+        file_names = malloc(sizeof(char) * file_name_length * parallel_threads);
+        memset(file_names, 0, sizeof(char) * file_name_length * parallel_threads);
+        bitarray_buffers = malloc(sizeof(FILE*) * parallel_threads);
+    }
+
     // Prepare thread data and create the background threads.
     for (int i = 0; i < parallel_threads; i++)
     {
+        char* const filename = file_names + i * file_name_length;
+
+        if (is_io_buffered)
+        {
+            sprintf(filename, "thread_buffer.%d", i);
+            bitarray_buffers[i] = open_file_write(filename);
+        }
+
         const size_t thread_size = i == parallel_threads - 1
             ? per_thread_size + last_thread_remainder
             : per_thread_size;
@@ -255,7 +276,11 @@ parallel_compress(
             .shared_mutex = &shared_mutex,
             .shared_fp = input_fp,
         };
-        bitarray_init_in_mem(&local.output_bitarray);
+
+        if (is_io_buffered)
+            bitarray_init_io_buffered(&local.output_bitarray, bitarray_buffers[i]);
+        else
+            bitarray_init_in_mem(&local.output_bitarray);
 
         memcpy((void*) &thread_data[i], (void*) &local, sizeof(struct concurrent_thread_data));
 
@@ -282,6 +307,15 @@ parallel_compress(
 
         bitarray_append_bitarray(final_bitarray, &thread_data[i].output_bitarray);
         bitarray_clean(&thread_data[i].output_bitarray);
+
+        if (is_io_buffered)
+            remove(file_names + i * file_name_length);
+    }
+
+    if (is_io_buffered)
+    {
+        free(file_names);
+        free(bitarray_buffers);
     }
 
     free(threads);
