@@ -29,10 +29,9 @@ compress_data_concurrent(
 
     while (read_count < data->max_read_count)
     {
-        size_t single_read_amount = MIN(data->max_read_count - read_count, READ_BUFFER_SIZE);
+        const size_t single_read_amount = MIN(data->max_read_count - read_count, READ_BUFFER_SIZE);
 
-        thrd_yield();
-        size_t just_read = atomic_fread(read_buffer,
+        const size_t just_read = atomic_fread(read_buffer,
                                         data->starting_offset + (long) read_count,
                                         sizeof(char),
                                         single_read_amount,
@@ -42,7 +41,6 @@ compress_data_concurrent(
         if (just_read < single_read_amount)
             return 1;
 
-        thrd_yield();
         huffman_compress(data->tree_root, just_read, read_buffer, &data->output_bitarray);
 
         read_count += just_read;

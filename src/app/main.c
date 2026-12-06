@@ -259,7 +259,7 @@ parallel_compress(
 
         memcpy((void*) &thread_data[i], (void*) &local, sizeof(struct concurrent_thread_data));
 
-        int create_result = thrd_create(&threads[i], compress_data_concurrent, (void*) &thread_data[i]);
+        const int create_result = thrd_create(&threads[i], compress_data_concurrent, (void*) &thread_data[i]);
 
         if (create_result != thrd_success)
         {

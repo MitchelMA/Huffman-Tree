@@ -1,5 +1,6 @@
 #include "huffman_node.h"
 
+#include <threads.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
