@@ -1,6 +1,5 @@
 #include "huffman_node.h"
 
-#include <assert.h>
 #include <threads.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +22,7 @@ huffman_node_init_leaf(
     const uint64_t count
 )
 {
+    memset(node, 0, sizeof(huffman_node));
     node->is_branching = false;
     node->leaf.val   = value;
     node->leaf.count = count;
@@ -35,6 +35,7 @@ huffman_node_init_branching(
     huffman_node* const node
 )
 {
+    memset(node, 0, sizeof(huffman_node));
     node->is_branching = true;
     node->branching.right = NULL;
     node->branching.left  = NULL;
@@ -172,8 +173,8 @@ huffman_node_traverse(
     const bool branch
 )
 {
-    // This is a very hot-path, and therefore an assert is used and not an if-statement
-    assert(node != NULL && node->is_branching);
+    if (node == NULL || !node->is_branching)
+        return NULL;
 
     return branch == HUFFMAN_BRANCH_RIGHT
         ? node->branching.right
