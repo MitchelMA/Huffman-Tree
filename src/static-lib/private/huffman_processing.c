@@ -513,7 +513,7 @@ huffman_decompress(
     size_t buffer_written = 0;
     const huffman_node* path = root;
 
-    #define BUFFER_SIZE (5 * MEM_KB)
+    #define BUFFER_SIZE (15 * MEM_KB)
     bool process_buffer[BUFFER_SIZE] = {0};
     int64_t process_buffer_working_len = 0;
     bitarray_length_t process_buffer_index = 0;
@@ -566,7 +566,7 @@ huffman_decompress_stream(
     size_t stream_written = 0;
     const huffman_node* path = root;
 
-    #define BUFFER_SIZE (5 * MEM_KB)
+    #define BUFFER_SIZE (15 * MEM_KB)
     bool process_buffer[BUFFER_SIZE] = {0};
     int64_t process_buffer_working_len = 0;
     bitarray_length_t process_buffer_index = 0;
