@@ -3,6 +3,7 @@
 #include "utility.h"
 #include "io.h"
 
+#include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <assert.h>
@@ -500,17 +501,47 @@ bitarray_append_bits_impl__io_(
     const bool* const buffer
 )
 {
-    int64_t written = 0;
+    #define BUFFER_SIZE (5 * 1024)
+
+    int64_t written                   = 0;
+    uint8_t inter_buffer[BUFFER_SIZE] = {0};
 
     while ((bitarray_length_t) written < count)
     {
-        if (bitarray_append_bit_impl__io_(bitarray, buffer[written]))
-            written++;
+        if (bitarray->buffered.bit_offset != 0 || (count - written) < BITS_IN_BYTE_)
+        {
+            if (bitarray_append_bit_impl__io_(bitarray, buffer[written]))
+                written++;
+            else
+                break;
+        }
         else
-            break;
+        {
+            const int64_t required_packed_size   = MIN(BYTE_FILLING_COUNT_(count - written), BUFFER_SIZE);
+            const int64_t max_bit_buffer_process = required_packed_size * BITS_IN_BYTE_;
+
+            int64_t bits_processed = 0;
+            memset(inter_buffer, 0, required_packed_size);
+
+            for (; bits_processed < max_bit_buffer_process; bits_processed++)
+            {
+                const bool value             = buffer[written + bits_processed];
+                const size_t container_index = BYTE_FILLING_COUNT_(bits_processed);
+
+                const bitarray_bitcontainer_t writing_offset    = (BITS_IN_BYTE_ - 1) - bits_processed % BITS_IN_BYTE_;
+                const bitarray_bitcontainer_t to_be_written     = value << writing_offset;
+
+                inter_buffer[container_index] |= to_be_written;
+            }
+
+            fwrite(inter_buffer, sizeof(uint8_t), required_packed_size, bitarray->buffered.file);
+            written += bits_processed;
+        }
     }
 
     return written;
+
+    #undef BUFFER_SIZE
 }
 
 bool

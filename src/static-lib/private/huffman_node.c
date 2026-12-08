@@ -1,5 +1,6 @@
 #include "huffman_node.h"
 
+#include <assert.h>
 #include <threads.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -171,13 +172,12 @@ huffman_node_traverse(
     const bool branch
 )
 {
-    if (node == NULL || !node->is_branching)
-        return NULL;
+    // This is a very hot-path, and therefore an assert is used and not an if-statement
+    assert(node != NULL && node->is_branching);
 
-    if (branch)
-        return node->branching.right;
-
-    return node->branching.left;
+    return branch == HUFFMAN_BRANCH_RIGHT
+        ? node->branching.right
+        : node->branching.left;
 }
 
 void
