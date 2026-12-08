@@ -513,8 +513,8 @@ huffman_decompress(
     size_t buffer_written = 0;
     const huffman_node* path = root;
 
-    #define process_buffer_len (5 * 1024)
-    bool process_buffer[process_buffer_len] = {0};
+    #define BUFFER_SIZE (5 * MEM_KB)
+    bool process_buffer[BUFFER_SIZE] = {0};
     int64_t process_buffer_working_len = 0;
     bitarray_length_t process_buffer_index = 0;
     bitarray_length_t bitarray_prolonged_index = 0;
@@ -524,7 +524,7 @@ huffman_decompress(
         bitarray_prolonged_index += process_buffer_working_len;
         process_buffer_working_len = bitarray_read_bits(bit_array,
             bitarray_prolonged_index,
-            MIN(process_buffer_len, bit_arr_len - bitarray_prolonged_index),
+            MIN(BUFFER_SIZE, bit_arr_len - bitarray_prolonged_index),
             process_buffer);
 
         if (process_buffer_working_len <= 0)
@@ -545,11 +545,11 @@ huffman_decompress(
         }
     }
 
-    #undef process_buffer_len
-
     buffer[buffer_written] = '\0';
 
     return buffer_written;
+
+    #undef BUFFER_SIZE
 }
 
 size_t
@@ -566,8 +566,8 @@ huffman_decompress_stream(
     size_t stream_written = 0;
     const huffman_node* path = root;
 
-    #define process_buffer_len (5 * 1024)
-    bool process_buffer[process_buffer_len] = {0};
+    #define BUFFER_SIZE (5 * MEM_KB)
+    bool process_buffer[BUFFER_SIZE] = {0};
     int64_t process_buffer_working_len = 0;
     bitarray_length_t process_buffer_index = 0;
     bitarray_length_t bitarray_prolonged_index = 0;
@@ -577,7 +577,7 @@ huffman_decompress_stream(
         bitarray_prolonged_index += process_buffer_working_len;
         process_buffer_working_len = bitarray_read_bits(bit_array,
             bitarray_prolonged_index,
-            MIN(process_buffer_len, bit_arr_len - bitarray_prolonged_index),
+            MIN(BUFFER_SIZE, bit_arr_len - bitarray_prolonged_index),
             process_buffer);
 
         if (process_buffer_working_len <= 0)
@@ -599,7 +599,7 @@ huffman_decompress_stream(
         }
     }
 
-    #undef process_buffer_len
+    #undef BUFFER_SIZE
 
     return stream_written;
 }
@@ -953,8 +953,8 @@ compress_symbols_buffer_(
 {
     int64_t symbols_advanced = 0;
 
-    #define process_buffer_size (5 * 1024)
-    bool process_buffer[process_buffer_size] = {0};
+    #define BUFFER_SIZE (5 * MEM_KB)
+    bool process_buffer[BUFFER_SIZE] = {0};
 
     // read into the process buffer
     int64_t read_into_process_buffer = 0;
@@ -964,7 +964,7 @@ compress_symbols_buffer_(
         if (!compress_symbol_(flat_tree,
             buffer[i],
             (process_buffer + read_into_process_buffer),
-            (process_buffer_size - read_into_process_buffer),
+            (BUFFER_SIZE - read_into_process_buffer),
             &processed))
             break;
 
@@ -975,7 +975,8 @@ compress_symbols_buffer_(
     // insert the booleans into the out bitarray
     *out_processed = bitarray_append_bits(out_bitarray, read_into_process_buffer, process_buffer);
     return symbols_advanced;
-    #undef process_buffer_size
+
+    #undef BUFFER_SIZE
 }
 
 int64_t
@@ -987,8 +988,8 @@ compress_symbols_io_(
 )
 {
     int64_t symbols_advanced = 0;
-    #define process_buffer_size (5 * 1024)
-    bool process_buffer[process_buffer_size] = {0};
+    #define BUFFER_SIZE (5 * MEM_KB)
+    bool process_buffer[BUFFER_SIZE] = {0};
 
     bitarray_length_t read_into_process_buffer = 0;
     int symbol = EOF;
@@ -999,7 +1000,7 @@ compress_symbols_io_(
         if (!compress_symbol_(flat_tree,
             (uint8_t)symbol,
             (process_buffer + read_into_process_buffer),
-            (process_buffer_size - read_into_process_buffer),
+            (BUFFER_SIZE - read_into_process_buffer),
             &processed))
         {
             ungetc(symbol, in_stream);
@@ -1012,7 +1013,8 @@ compress_symbols_io_(
 
     *out_processed = bitarray_append_bits(out_bitarray, read_into_process_buffer, process_buffer);
     return symbols_advanced;
-    #undef process_buffer_size
+
+    #undef BUFFER_SIZE
 }
 
 // --- END LOCAL DEFINITIONS --- //

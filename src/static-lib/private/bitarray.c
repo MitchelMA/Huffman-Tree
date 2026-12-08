@@ -501,7 +501,7 @@ bitarray_append_bits_impl__io_(
     const bool* const buffer
 )
 {
-    #define BUFFER_SIZE (5 * 1024)
+    #define BUFFER_SIZE (5 * MEM_KB)
 
     int64_t written                   = 0;
     uint8_t inter_buffer[BUFFER_SIZE] = {0};
@@ -1023,7 +1023,7 @@ bitarray_read_file_impl__mem_(
     const int64_t bit_count
 )
 {
-    #define BUFFER_SIZE (5 * 1024)
+    #define BUFFER_SIZE (5 * MEM_KB)
 
     int64_t read_amount                   = 0;
     const uint8_t bit_offset_count        = bitarray_read_sizeheader_(fp);
@@ -1092,7 +1092,7 @@ bitarray_read_file_impl__io_(
     int64_t bit_count
 )
 {
-    #define BUFFER_SIZE (5 * 1024)
+    #define BUFFER_SIZE (5 * MEM_KB)
 
     int64_t read_amount = 0;
 
@@ -1152,7 +1152,7 @@ bitarray_write_file_impl__io_(
     int64_t bit_count
 )
 {
-    #define BUFFER_SIZE (5 * 1024)
+    #define BUFFER_SIZE (5 * MEM_KB)
 
     // Calculate the proper bit_length and required bytes to write from the bit-array stream
     const bitarray_length_t container_bit_count = bitarray_length_impl__io_(bitarray);

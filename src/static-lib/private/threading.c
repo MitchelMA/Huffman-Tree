@@ -7,15 +7,12 @@
 #include "utility.h"
 #include "huffman_processing.h"
 
-#define KB (1024)
-#define MB (KB * KB)
-
 int
 compress_data_concurrent(
     void* const thread_data
 )
 {
-    #define READ_BUFFER_SIZE (25 * KB)
+    #define READ_BUFFER_SIZE (25 * MEM_KB)
 
     struct concurrent_thread_data* data = (struct concurrent_thread_data*) thread_data;
 

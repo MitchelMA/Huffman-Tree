@@ -8,6 +8,10 @@
 
 #define UNUSED(A) ((void) (A))
 
+#define MEM_KB (1024)
+#define MEM_MB (MEM_KB * MEM_KB)
+#define MEM_GB (MEM_MB * MEM_MB)
+
 #define SWAP_INNER_(TEMP_, A_, B_) \
 do { \
     (TEMP_) = (A_); \
