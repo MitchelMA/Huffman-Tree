@@ -528,7 +528,7 @@ bitarray_append_bits_impl__io_(
                 const bool value             = buffer[written + bits_processed];
                 const size_t container_index = BYTE_FILLING_COUNT_(bits_processed);
 
-                const bitarray_bitcontainer_t writing_offset    = (BITS_IN_BYTE_ - 1) - bits_processed % BITS_IN_BYTE_;
+                const bitarray_bitcontainer_t writing_offset    = (BITS_IN_BYTE_ - 1) - (bits_processed % BITS_IN_BYTE_);
                 const bitarray_bitcontainer_t to_be_written     = value << writing_offset;
 
                 inter_buffer[container_index] |= to_be_written;
