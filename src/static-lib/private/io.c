@@ -1,5 +1,13 @@
 #include "io.h"
 
+#include <stdlib.h>
+
+#if defined(WIN32)
+#include <process.h>
+#elif defined(__unix__)
+#include <unistd.h>
+#endif // OS-CHECK
+
 static const char* write_mode  = "w+b";
 static const char* append_mode = "a+b";
 static const char* read_mode   = "rb";
@@ -124,3 +132,51 @@ stream_tell_remaining_size(
     return end - start;
 }
 
+long
+get_process_id()
+{
+#if  defined(_WIN32)
+    return (long) _getpid();
+#elif defined(__unix__)
+    return (long) getpid();
+#endif // OS-CHECK
+}
+
+const char*
+get_temp_folder()
+{
+    const char* folder_name = getenv("TMPDIR");
+    if (folder_name == NULL)
+        folder_name = getenv("TEMPDIR");
+    if (folder_name == NULL)
+        folder_name = getenv("TMP");
+    if (folder_name == NULL)
+        folder_name = getenv("TEMP");
+
+    return folder_name;
+}
+
+size_t
+atomic_fread(
+    void* restrict const ptr,
+    const long offset,
+    const size_t size,
+    const size_t n,
+    FILE* restrict const fp,
+    mtx_t* restrict const lock
+)
+{
+    if (mtx_lock(lock) != thrd_success)
+        return 0;
+
+    if (fseek(fp, offset, SEEK_SET) < 0)
+    {
+        mtx_unlock(lock);
+        return 0;
+    }
+
+    size_t result = fread(ptr, size, n, fp);
+
+    mtx_unlock(lock);
+    return result;
+}

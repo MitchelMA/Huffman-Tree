@@ -1,5 +1,6 @@
 #include "huffman_node.h"
 
+#include <threads.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +22,7 @@ huffman_node_init_leaf(
     const uint64_t count
 )
 {
+    memset(node, 0, sizeof(huffman_node));
     node->is_branching = false;
     node->leaf.val   = value;
     node->leaf.count = count;
@@ -33,6 +35,7 @@ huffman_node_init_branching(
     huffman_node* const node
 )
 {
+    memset(node, 0, sizeof(huffman_node));
     node->is_branching = true;
     node->branching.right = NULL;
     node->branching.left  = NULL;
@@ -156,7 +159,7 @@ huffman_node_path(
     int64_t* const path_length
 )
 {
-    static bool path_array[PATH_ARRAY_LENGTH] = {0};
+    static thread_local bool path_array[PATH_ARRAY_LENGTH] = {0};
 
     *path_length = 0;
     huffman_node_path_impl_(root, val, path_array, path_length);
@@ -173,10 +176,9 @@ huffman_node_traverse(
     if (node == NULL || !node->is_branching)
         return NULL;
 
-    if (branch)
-        return node->branching.right;
-
-    return node->branching.left;
+    return branch == HUFFMAN_BRANCH_RIGHT
+        ? node->branching.right
+        : node->branching.left;
 }
 
 void
