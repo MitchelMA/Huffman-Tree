@@ -438,7 +438,21 @@ handle_entropy_calculation(
     const command_s* command
 )
 {
-    puts("Hello, World!");
+    int param_count = 0;
+    const char** params = command_get_parameters(command, &param_count);
+
+    if (param_count <= 0)
+        return EXIT_FAILURE;
+
+    FILE* entropy_file = open_file_read(params[0]);
+
+    if (entropy_file == NULL)
+        return EXIT_FAILURE;
+
+    float overall_entropy = huffman_calculate_entropy(entropy_file);
+    fclose(entropy_file);
+
+    printf("Overall entropy: %f\n", overall_entropy);
 
     return EXIT_SUCCESS;
 }
