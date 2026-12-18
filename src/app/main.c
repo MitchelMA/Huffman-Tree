@@ -25,6 +25,8 @@ static bool parallel_compress(bool is_io_buffered, FILE* input_fp, int parallel_
 
 static int handle_decompress(const command_s* command);
 
+static int handle_entropy_calculation(const command_s* command);
+
 int main(int argc, const char* argv[])
 {
     setlocale(LC_ALL, "");
@@ -67,6 +69,12 @@ int main(int argc, const char* argv[])
         goto exit_cleanup;
     }
 
+    if (command_is_of_flag(used_command, "--entropy"))
+    {
+        exit_code = handle_entropy_calculation(used_command);
+        goto exit_cleanup;
+    }
+
 exit_cleanup:
     command_tree_clean(&command_tree);
 
@@ -77,7 +85,7 @@ command_tree_s
 command_builder()
 {
     command_tree_s tree = {0};
-    command_tree_init(&tree, 3);
+    command_tree_init(&tree, 4);
     command_tree_add_help(&tree);
 
     option_s buffered_option = {0};
@@ -106,6 +114,11 @@ command_builder()
 
     command_tree_add_command(&tree, &decompress_command);
 
+    command_s entropy_command = {0};
+    command_init(&entropy_command, 1);
+    command_set_name(&entropy_command, "--entropy", 1, "-e");
+
+    command_tree_add_command(&tree, &entropy_command);
     return tree;
 }
 
@@ -418,4 +431,14 @@ exit_cleanup_decompress:
         remove(buffer_filename);
 
     return exit_code;
+}
+
+int
+handle_entropy_calculation(
+    const command_s* command
+)
+{
+    puts("Hello, World!");
+
+    return EXIT_SUCCESS;
 }
