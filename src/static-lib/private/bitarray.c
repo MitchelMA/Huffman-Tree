@@ -712,7 +712,7 @@ bitarray_append_bitarray_impl__io_mem_(
         vector_elem_at(src_vector, src_index, (void**) &src_container);
 
         *dst_container |= (*src_container >> initial_r_shift);
-        bitarray_flush_impl__io_(dst_bitarray);
+        fputc((int) *dst_container, dst_file);
         *dst_container = (*src_container << remainder_l_shift);
 
         src_index++;
@@ -731,7 +731,7 @@ bitarray_append_bitarray_impl__io_mem_(
     const uint8_t check_offset = start_src_offset != 0 ? start_src_offset : BITS_IN_BYTE_;
     if (check_offset >= (BITS_IN_BYTE_ - start_dst_offset))
     {
-        bitarray_flush_impl__io_(dst_bitarray);
+        fputc((int) *dst_container, dst_file);
         if (start_dst_offset + check_offset > BITS_IN_BYTE_)
             *dst_container = (*src_container << remainder_l_shift);
     }
@@ -776,7 +776,7 @@ bitarray_append_bitarray_impl__io_io_(
     {
         const uint8_t byte_value = (uint8_t) symb;
         *dst_container |= (byte_value >> initial_r_shift);
-        bitarray_flush_impl__io_(dst_bitarray);
+        fputc((int) *dst_container, dst_file);
         *dst_container = (byte_value << remainder_l_shift);
     }
 
@@ -788,7 +788,7 @@ bitarray_append_bitarray_impl__io_io_(
 
         if (start_src_offset >= (BITS_IN_BYTE_ - start_dst_offset))
         {
-            bitarray_flush_impl__io_(dst_bitarray);
+            fputc((int) *dst_container, dst_file);
             if (start_src_offset > (BITS_IN_BYTE_ - start_dst_offset))
                 *dst_container = (src_bitarray->buffered.io_buffer << remainder_l_shift);
         }
