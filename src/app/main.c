@@ -99,6 +99,12 @@ command_builder()
     option_set_name(&parallel_option, "--parallel", 1, "-p");
     option_set_description(&parallel_option, "Numeric value to indicate with how many threads the data will be compressed, defaults to 1");
 
+    option_s section_count_option = {0};
+    int section_count_default = 1;
+    option_init(&section_count_option, false, OPTION_TYPE_INT, (void*) &section_count_default);
+    option_set_name(&section_count_option, "--section-count", 1, "-sc");
+    option_set_description(&section_count_option, "The amount of sections in the file that will be checked for entropy, defaults to 1");
+
     command_s compress_command = {0};
     command_init(&compress_command, 2);
     command_set_name(&compress_command, "--compress", 1, "-c");
@@ -117,6 +123,7 @@ command_builder()
     command_s entropy_command = {0};
     command_init(&entropy_command, 1);
     command_set_name(&entropy_command, "--entropy", 1, "-e");
+    command_add_option(&entropy_command, &section_count_option);
 
     command_tree_add_command(&tree, &entropy_command);
     return tree;
@@ -444,15 +451,36 @@ handle_entropy_calculation(
     if (param_count <= 0)
         return EXIT_FAILURE;
 
+    const int section_count  = MAX(command_read_int_option(command, "--section-count"), 1);
+
     FILE* entropy_file = open_file_read(params[0]);
 
     if (entropy_file == NULL)
         return EXIT_FAILURE;
 
-    float overall_entropy = huffman_calculate_entropy(entropy_file);
+    float* entropies = (float*) malloc(sizeof(float) * section_count);
+    huffman_calculate_entropy_sections(entropy_file, section_count, entropies);
+
+    rewind(entropy_file);
+    const long byte_count = stream_tell_size(entropy_file);
     fclose(entropy_file);
 
-    printf("Overall entropy: %f\n", overall_entropy);
+    for (int i = 0; i < section_count; i++)
+        printf("section %d:\t%.5f / 8.0\n", i + 1, entropies[i]);
+
+    float overall = 0.f;
+    for (int i = 0; i < section_count; i++)
+        overall += entropies[i] / (float) section_count;
+
+    free(entropies);
+
+    float theo_limit = overall / 8.f;
+
+    printf("---\navg: %.5f / 8.0\n", overall);
+    printf("%.2f%% of theoretical limit\n", theo_limit * 100);
+    printf("---\nPossible compressed size: %.1fKiB | %.1fKB\n",
+           (byte_count / (float) MEM_KB) * theo_limit,
+           (byte_count / 1000.f) * theo_limit);
 
     return EXIT_SUCCESS;
 }

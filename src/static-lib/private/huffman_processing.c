@@ -614,12 +614,12 @@ huffman_calculate_entropy_sections(
     float* const section_results
 )
 {
-    #define BUFFER_SIZE (5 * MEM_KB)
+    #define BUFFER_SIZE (25 * MEM_KB)
+    #define BYTE_UNIQUE_VALUE_COUNT (UINT8_MAX + 1)
 
     const long total_size     = stream_tell_size(stream);
     const long section_size   = total_size / section_count;
     const long remainder_size = total_size % section_count;
-
 
     uint8_t read_buffer[BUFFER_SIZE] = {0};
 
@@ -629,13 +629,12 @@ huffman_calculate_entropy_sections(
             ? section_size
             : section_size + remainder_size;
 
-        size_t occurance_table[256] = {0};
+        size_t occurance_table[BYTE_UNIQUE_VALUE_COUNT] = {0};
 
-        const long stream_start              = section_size * section_idx;
-        const long current_section_size      = remainder_read;
-        const float average_symbol_occurance = current_section_size / 256.f;
+        const long stream_start         = section_size * section_idx;
+        const long current_section_size = remainder_read;
 
-        fseek(stream, stream_start, SEEK_CUR);
+        fseek(stream, stream_start, SEEK_SET);
 
         while (remainder_read > 0)
         {
@@ -648,18 +647,22 @@ huffman_calculate_entropy_sections(
             remainder_read -= current_file_read;
         }
 
-        double current_deviation = 0.f;
-        for (int table_idx = 0; table_idx < 256; table_idx++)
+        float entropy = 0.f;
+        for (int table_idx = 0; table_idx < BYTE_UNIQUE_VALUE_COUNT; table_idx++)
         {
-            double difference = fabs((double) average_symbol_occurance - (double) occurance_table[table_idx]);
-            current_deviation += difference / average_symbol_occurance;
+            size_t count = occurance_table[table_idx];
+            if (count == 0)
+                continue;
+
+            float p = (float) count / (float) current_section_size;
+            entropy = entropy - p * log2f(p);
         }
 
-        // float average_deviation = current_deviation / 256;
-        section_results[section_idx] = current_deviation;
+        section_results[section_idx] = entropy;
     }
 
     #undef BUFFER_SIZE
+    #undef BYTE_UNIQUE_VALUE_COUNT
 }
 
 float
