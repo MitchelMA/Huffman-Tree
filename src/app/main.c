@@ -26,6 +26,7 @@ static bool parallel_compress(bool is_io_buffered, FILE* input_fp, int parallel_
 static int handle_decompress(const command_s* command);
 
 static int handle_entropy_calculation(const command_s* command);
+static void format_size_string(char* buffer, size_t buffer_size, size_t byte_count);
 
 int main(int argc, const char* argv[])
 {
@@ -451,10 +452,10 @@ handle_entropy_calculation(
     if (param_count <= 0)
         return EXIT_FAILURE;
 
-    const int section_option     = command_read_int_option(command, "--section-count");
-    const uint16_t section_count = (uint16_t) MIN(MAX(section_option, 1), UINT16_MAX);
-
-    FILE* entropy_file = open_file_read(params[0]);
+    const int section_option      = command_read_int_option(command, "--section-count");
+    const uint16_t section_count  = (uint16_t) MIN(MAX(section_option, 1), UINT16_MAX);
+    FILE* entropy_file            = open_file_read(params[0]);
+    char compressed_size_str[255] = {0};
 
     if (entropy_file == NULL)
         return EXIT_FAILURE;
@@ -477,11 +478,44 @@ handle_entropy_calculation(
 
     float theo_limit = overall / 8.f;
 
+    format_size_string(compressed_size_str, 255, (size_t) (((double) byte_count) * theo_limit));
+
     printf("---\navg: %.5f / 8.0\n", overall);
     printf("%.2f%% of theoretical limit\n", theo_limit * 100);
-    printf("---\nPossible compressed size: %.1fKiB | %.1fKB\n",
-           (byte_count / (float) MEM_KB) * theo_limit,
-           (byte_count / 1000.f) * theo_limit);
+    printf("---\nPossible compressed size: %s\n", compressed_size_str);
 
     return EXIT_SUCCESS;
+}
+
+
+void
+format_size_string(
+    char* const buffer,
+    const size_t buffer_size,
+    const size_t byte_count
+)
+{
+    float decimal_repr = 0.f;
+    size_t denom = 1;
+    const char* size_form = "Bytes";
+
+    if (byte_count >= MEM_GB)
+    {
+        denom = MEM_GB;
+        size_form = "GiB";
+    }
+    else if (byte_count >= MEM_MB)
+    {
+        denom = MEM_MB;
+        size_form = "MiB";
+    }
+    else if (byte_count >= MEM_KB)
+    {
+        denom = MEM_KB;
+        size_form = "KiB";
+    }
+
+    decimal_repr = (float) (byte_count / (double) denom);
+
+    snprintf(buffer, buffer_size, "%.1f%s", decimal_repr, size_form);
 }
