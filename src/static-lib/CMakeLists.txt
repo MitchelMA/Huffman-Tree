@@ -6,7 +6,8 @@ add_library(${PROJECT_NAME}-static
 
 target_link_libraries(${PROJECT_NAME}-static
     PUBLIC
-    CVector)
+    CVector
+    m)
 
 target_compile_options(${PROJECT_NAME}-static
     PRIVATE

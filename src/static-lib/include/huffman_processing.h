@@ -68,6 +68,8 @@ bitarray_length_t huffman_compress_stream(const huffman_node* root, FILE* in_str
 size_t huffman_decompress(const huffman_node* root, const bitarray* bit_array, size_t buffer_size, uint8_t* buffer);
 size_t huffman_decompress_stream(const huffman_node* root, const bitarray* bit_array, FILE* out_stream);
 
+void huffman_calculate_entropy_sections(FILE* stream, uint16_t section_count, float* section_results);
+float huffman_calculate_entropy(FILE* stream);
 
 void doublyll_clean(dlinked_list_node* root);
 

@@ -25,6 +25,9 @@ static bool parallel_compress(bool is_io_buffered, FILE* input_fp, int parallel_
 
 static int handle_decompress(const command_s* command);
 
+static int handle_entropy_calculation(const command_s* command);
+static void format_size_string(char* buffer, size_t buffer_size, size_t byte_count);
+
 int main(int argc, const char* argv[])
 {
     setlocale(LC_ALL, "");
@@ -67,6 +70,12 @@ int main(int argc, const char* argv[])
         goto exit_cleanup;
     }
 
+    if (command_is_of_flag(used_command, "--entropy"))
+    {
+        exit_code = handle_entropy_calculation(used_command);
+        goto exit_cleanup;
+    }
+
 exit_cleanup:
     command_tree_clean(&command_tree);
 
@@ -77,7 +86,7 @@ command_tree_s
 command_builder()
 {
     command_tree_s tree = {0};
-    command_tree_init(&tree, 3);
+    command_tree_init(&tree, 4);
     command_tree_add_help(&tree);
 
     option_s buffered_option = {0};
@@ -90,6 +99,12 @@ command_builder()
     option_init(&parallel_option, false, OPTION_TYPE_INT, (void*) &parallel_default_value);
     option_set_name(&parallel_option, "--parallel", 1, "-p");
     option_set_description(&parallel_option, "Numeric value to indicate with how many threads the data will be compressed, defaults to 1");
+
+    option_s section_count_option = {0};
+    int section_count_default = 1;
+    option_init(&section_count_option, false, OPTION_TYPE_INT, (void*) &section_count_default);
+    option_set_name(&section_count_option, "--section-count", 1, "-sc");
+    option_set_description(&section_count_option, "The amount of sections in the file that will be checked for entropy, defaults to 1");
 
     command_s compress_command = {0};
     command_init(&compress_command, 2);
@@ -106,6 +121,12 @@ command_builder()
 
     command_tree_add_command(&tree, &decompress_command);
 
+    command_s entropy_command = {0};
+    command_init(&entropy_command, 1);
+    command_set_name(&entropy_command, "--entropy", 1, "-e");
+    command_add_option(&entropy_command, &section_count_option);
+
+    command_tree_add_command(&tree, &entropy_command);
     return tree;
 }
 
@@ -418,4 +439,82 @@ exit_cleanup_decompress:
         remove(buffer_filename);
 
     return exit_code;
+}
+
+int
+handle_entropy_calculation(
+    const command_s* command
+)
+{
+    int param_count = 0;
+    const char** params = command_get_parameters(command, &param_count);
+
+    if (param_count <= 0)
+        return EXIT_FAILURE;
+
+    const int section_option      = command_read_int_option(command, "--section-count");
+    const uint16_t section_count  = (uint16_t) MIN(MAX(section_option, 1), UINT16_MAX);
+    FILE* entropy_file            = open_file_read(params[0]);
+    char compressed_size_str[255] = {0};
+
+    if (entropy_file == NULL)
+        return EXIT_FAILURE;
+
+    float* entropies = (float*) malloc(sizeof(float) * section_count);
+    huffman_calculate_entropy_sections(entropy_file, section_count, entropies);
+
+    rewind(entropy_file);
+    const long byte_count = stream_tell_size(entropy_file);
+    fclose(entropy_file);
+
+    for (int i = 0; i < section_count; i++)
+        printf("section %d:\t%.5f / 8.0\n", i + 1, entropies[i]);
+
+    float overall = 0.f;
+    for (int i = 0; i < section_count; i++)
+        overall += entropies[i] / (float) section_count;
+
+    free(entropies);
+
+    float theo_limit = overall / 8.f;
+
+    format_size_string(compressed_size_str, 255, (size_t) (((double) byte_count) * theo_limit));
+
+    printf("---\navg: %.5f / 8.0\n", overall);
+    printf("%.2f%% of theoretical limit\n", theo_limit * 100);
+    printf("---\nPossible compressed size: %s\n", compressed_size_str);
+
+    return EXIT_SUCCESS;
+}
+
+void
+format_size_string(
+    char* const buffer,
+    const size_t buffer_size,
+    const size_t byte_count
+)
+{
+    float decimal_repr = 0.f;
+    size_t denom = 1;
+    const char* size_form = "Bytes";
+
+    if (byte_count >= MEM_GB)
+    {
+        denom = MEM_GB;
+        size_form = "GiB";
+    }
+    else if (byte_count >= MEM_MB)
+    {
+        denom = MEM_MB;
+        size_form = "MiB";
+    }
+    else if (byte_count >= MEM_KB)
+    {
+        denom = MEM_KB;
+        size_form = "KiB";
+    }
+
+    decimal_repr = (float) (byte_count / (double) denom);
+
+    snprintf(buffer, buffer_size, "%.1f%s", decimal_repr, size_form);
 }

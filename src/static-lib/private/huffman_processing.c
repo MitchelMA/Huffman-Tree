@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <limits.h>
 #include <assert.h>
+#include <math.h>
 
 
 // --- LOCAL DEFINITIONS --- //
@@ -605,6 +606,74 @@ huffman_decompress_stream(
 }
 
 #undef decompress_
+
+void
+huffman_calculate_entropy_sections(
+    FILE* const stream,
+    const uint16_t section_count,
+    float* const section_results
+)
+{
+    #define BUFFER_SIZE (25 * MEM_KB)
+    #define BYTE_UNIQUE_VALUE_COUNT (UINT8_MAX + 1)
+
+    const long total_size     = stream_tell_size(stream);
+    const long section_size   = total_size / section_count;
+    const long remainder_size = total_size % section_count;
+
+    uint8_t read_buffer[BUFFER_SIZE] = {0};
+
+    for (int section_idx = 0; section_idx < section_count; section_idx++)
+    {
+        long remainder_read = (section_idx < (section_count - 1))
+            ? section_size
+            : section_size + remainder_size;
+
+        size_t occurance_table[BYTE_UNIQUE_VALUE_COUNT] = {0};
+
+        const long stream_start         = section_size * section_idx;
+        const long current_section_size = remainder_read;
+
+        fseek(stream, stream_start, SEEK_SET);
+
+        while (remainder_read > 0)
+        {
+            const size_t current_buffer_size = MIN(remainder_read, BUFFER_SIZE);
+            const size_t current_file_read   = fread(read_buffer, sizeof(uint8_t), current_buffer_size, stream);
+
+            for (size_t buff_idx = 0; buff_idx < current_file_read; buff_idx++)
+                occurance_table[read_buffer[buff_idx]]++;
+
+            remainder_read -= current_file_read;
+        }
+
+        float entropy = 0.f;
+        for (int table_idx = 0; table_idx < BYTE_UNIQUE_VALUE_COUNT; table_idx++)
+        {
+            size_t count = occurance_table[table_idx];
+            if (count == 0)
+                continue;
+
+            float p = (float) count / (float) current_section_size;
+            entropy = entropy - p * log2f(p);
+        }
+
+        section_results[section_idx] = entropy;
+    }
+
+    #undef BUFFER_SIZE
+    #undef BYTE_UNIQUE_VALUE_COUNT
+}
+
+float
+huffman_calculate_entropy(
+    FILE* stream
+)
+{
+    float result = 0.f;
+    huffman_calculate_entropy_sections(stream, 1, &result);
+    return result;
+}
 
 void
 doublyll_clean(
