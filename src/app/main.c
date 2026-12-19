@@ -451,7 +451,8 @@ handle_entropy_calculation(
     if (param_count <= 0)
         return EXIT_FAILURE;
 
-    const int section_count  = MAX(command_read_int_option(command, "--section-count"), 1);
+    const int section_option     = command_read_int_option(command, "--section-count");
+    const uint16_t section_count = (uint16_t) MIN(MAX(section_option, 1), UINT16_MAX);
 
     FILE* entropy_file = open_file_read(params[0]);
 

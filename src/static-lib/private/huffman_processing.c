@@ -610,7 +610,7 @@ huffman_decompress_stream(
 void
 huffman_calculate_entropy_sections(
     FILE* const stream,
-    const int section_count,
+    const uint16_t section_count,
     float* const section_results
 )
 {
