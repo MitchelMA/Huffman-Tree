@@ -487,7 +487,6 @@ handle_entropy_calculation(
     return EXIT_SUCCESS;
 }
 
-
 void
 format_size_string(
     char* const buffer,
