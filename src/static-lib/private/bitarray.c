@@ -458,40 +458,47 @@ bitarray_append_bits_impl__mem_(
     const bool* const buffer
 )
 {
-    int64_t written = 0;
+    #define BUFFER_SIZE (5 * MEM_KB)
+
+    int64_t written                   = 0;
+    uint8_t inter_buffer[BUFFER_SIZE] = {0};
 
     while ((bitarray_length_t) written < count)
     {
-        // Check whether a new container needs to be allocated
-        if (bitarray->in_mem.bit_offset == 0)
-            vector_append(bitarray->in_mem.content, &empty_container_);
-
-        // Get the last container
-        bitarray_bitcontainer_t* container = NULL;
-        if (!vector_elem_at(
-            bitarray->in_mem.content,
-            vector_get_elem_count(bitarray->in_mem.content) - 1,
-            (void**)&container))
-            break;
-
-        // Write to the last container with the correct offsets
-        while ((bitarray_length_t) written < count)
+        if (bitarray->in_mem.bit_offset != 0 || (count - written) < BITS_IN_BYTE_)
         {
-            const bitarray_bitcontainer_t container_write_offset = (BITS_IN_BYTE_ - 1) - bitarray->in_mem.bit_offset;
-            const bitarray_bitcontainer_t to_be_written = buffer[written] << container_write_offset;
-
-            // Write the value into the container and update the bit-offset
-            *container |= to_be_written;
-            bitarray->in_mem.bit_offset = BIT_REST_COUNT_(bitarray->in_mem.bit_offset + 1);
-            ++written;
-
-            // When the bit-offset is 0, break out of the inner loop
-            if (bitarray->in_mem.bit_offset == 0)
+            if (bitarray_append_bit_impl__mem_(bitarray, buffer[written]))
+                written++;
+            else
                 break;
+        }
+        else
+        {
+            const int64_t required_packed_size   = MIN(BYTE_FILLING_COUNT_(count - written), BUFFER_SIZE);
+            const int64_t max_bit_buffer_process = required_packed_size * BITS_IN_BYTE_;
+
+            int64_t bits_processed = 0;
+            memset(inter_buffer, 0, required_packed_size);
+
+            for (; bits_processed < max_bit_buffer_process; bits_processed++)
+            {
+                const bool value             = buffer[written + bits_processed];
+                const size_t container_index = BYTE_FILLING_COUNT_(bits_processed);
+
+                const bitarray_bitcontainer_t writing_offset    = (BITS_IN_BYTE_ - 1) - (bits_processed % BITS_IN_BYTE_);
+                const bitarray_bitcontainer_t to_be_written     = value << writing_offset;
+
+                inter_buffer[container_index] |= to_be_written;
+            }
+
+            vector_append_many(bitarray->in_mem.content, required_packed_size, (void*) inter_buffer);
+            written += bits_processed;
         }
     }
 
     return written;
+
+    #undef BUFFER_SIZE
 }
 
 int64_t
