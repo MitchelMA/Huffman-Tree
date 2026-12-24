@@ -1059,15 +1059,17 @@ compress_symbols_io_(
     int64_t* const out_processed
 )
 {
-    int64_t symbols_advanced = 0;
-    #define BUFFER_SIZE (25 * MEM_KB)
-    bool process_buffer[BUFFER_SIZE] = {0};
-    uint8_t read_buffer[BUFFER_SIZE] = {0};
+    #define READ_BUFFER_SIZE    (2 * MEM_KB)
+    #define PROCESS_BUFFER_SIZE (8 * READ_BUFFER_SIZE)
+
+    int64_t symbols_advanced                 = 0;
+    uint8_t read_buffer[READ_BUFFER_SIZE]    = {0};
+    bool process_buffer[PROCESS_BUFFER_SIZE] = {0};
 
     bitarray_length_t read_into_process_buffer = 0;
 
     do {
-        const size_t read = fread(read_buffer, sizeof(uint8_t), BUFFER_SIZE, in_stream);
+        const size_t read = fread(read_buffer, sizeof(uint8_t), READ_BUFFER_SIZE, in_stream);
         if (read == 0)
             break;
 
@@ -1080,7 +1082,7 @@ compress_symbols_io_(
             if (!compress_symbol_(flat_tree,
                 (uint8_t)symbol,
                 (process_buffer + read_into_process_buffer),
-                (BUFFER_SIZE - read_into_process_buffer),
+                (PROCESS_BUFFER_SIZE - read_into_process_buffer),
                 &processed))
             {
                 break;
@@ -1101,7 +1103,8 @@ compress_symbols_io_(
     *out_processed = bitarray_append_bits(out_bitarray, read_into_process_buffer, process_buffer);
     return symbols_advanced;
 
-    #undef BUFFER_SIZE
+    #undef PROCESS_BUFFER_SIZE
+    #undef READ_BUFFER_SIZE
 }
 
 // --- END LOCAL DEFINITIONS --- //
