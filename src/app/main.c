@@ -464,7 +464,6 @@ handle_entropy_calculation(
     float* entropies = (float*) malloc(sizeof(float) * section_count);
     huffman_calculate_entropy_sections(entropy_file, section_count, entropies);
 
-    rewind(entropy_file);
     const long byte_count = stream_tell_size(entropy_file);
     fclose(entropy_file);
 
@@ -477,7 +476,7 @@ handle_entropy_calculation(
 
     free(entropies);
 
-    float theo_limit = overall / 8.f;
+    const float theo_limit = overall / reference;
 
     format_size_string(compressed_size_str, 255, (size_t) (((double) byte_count) * theo_limit));
 
