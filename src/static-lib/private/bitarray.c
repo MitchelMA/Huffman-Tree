@@ -1117,7 +1117,7 @@ bitarray_read_file_impl__io_(
     {
         const size_t prefered_read_bit_amount = MIN(remaining_bit_count, BUFFER_SIZE * BITS_IN_BYTE_);
         const size_t actual_read_byte_amount  = fread(write_buffer, sizeof(uint8_t),
-                                                      REQ_BYTE_COUNT_(prefered_read_bit_amount), fp);
+                                                      BYTE_FILLING_COUNT_(prefered_read_bit_amount), fp);
         const size_t write_byte_amount        = fwrite(write_buffer, sizeof(uint8_t),
                                                        actual_read_byte_amount, bitarray->buffered.file);
 
