@@ -460,6 +460,7 @@ handle_entropy_calculation(
     if (entropy_file == NULL)
         return EXIT_FAILURE;
 
+    const float reference = 8.f;
     float* entropies = (float*) malloc(sizeof(float) * section_count);
     huffman_calculate_entropy_sections(entropy_file, section_count, entropies);
 
@@ -468,7 +469,7 @@ handle_entropy_calculation(
     fclose(entropy_file);
 
     for (int i = 0; i < section_count; i++)
-        printf("section %d:\t%.5f / 8.0\n", i + 1, entropies[i]);
+        printf("section %d:\t%.5f / %.1f\n", i + 1, entropies[i], reference);
 
     float overall = 0.f;
     for (int i = 0; i < section_count; i++)
@@ -480,7 +481,7 @@ handle_entropy_calculation(
 
     format_size_string(compressed_size_str, 255, (size_t) (((double) byte_count) * theo_limit));
 
-    printf("---\navg: %.5f / 8.0\n", overall);
+    printf("---\navg: %.5f / %.1f\n", overall, reference);
     printf("%.2f%% of theoretical limit\n", theo_limit * 100);
     printf("---\nPossible compressed size: %s\n", compressed_size_str);
 
