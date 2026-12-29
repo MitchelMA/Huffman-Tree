@@ -1046,9 +1046,7 @@ bitarray_read_file_impl__mem_(
         if (actual_read_amount <= 0)
             break;
 
-        for (size_t processed = 0; processed < actual_read_amount; processed++)
-            vector_append(bitarray->in_mem.content, (void*)&write_buffer[processed]);
-
+        vector_append_many(bitarray->in_mem.content, actual_read_amount, write_buffer);
         read_amount += actual_read_amount;
     }
 
