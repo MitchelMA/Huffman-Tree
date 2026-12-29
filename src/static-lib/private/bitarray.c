@@ -458,40 +458,47 @@ bitarray_append_bits_impl__mem_(
     const bool* const buffer
 )
 {
-    int64_t written = 0;
+    #define BUFFER_SIZE (5 * MEM_KB)
+
+    int64_t written                   = 0;
+    uint8_t inter_buffer[BUFFER_SIZE] = {0};
 
     while ((bitarray_length_t) written < count)
     {
-        // Check whether a new container needs to be allocated
-        if (bitarray->in_mem.bit_offset == 0)
-            vector_append(bitarray->in_mem.content, &empty_container_);
-
-        // Get the last container
-        bitarray_bitcontainer_t* container = NULL;
-        if (!vector_elem_at(
-            bitarray->in_mem.content,
-            vector_get_elem_count(bitarray->in_mem.content) - 1,
-            (void**)&container))
-            break;
-
-        // Write to the last container with the correct offsets
-        while ((bitarray_length_t) written < count)
+        if (bitarray->in_mem.bit_offset != 0 || (count - written) < BITS_IN_BYTE_)
         {
-            const bitarray_bitcontainer_t container_write_offset = (BITS_IN_BYTE_ - 1) - bitarray->in_mem.bit_offset;
-            const bitarray_bitcontainer_t to_be_written = buffer[written] << container_write_offset;
-
-            // Write the value into the container and update the bit-offset
-            *container |= to_be_written;
-            bitarray->in_mem.bit_offset = BIT_REST_COUNT_(bitarray->in_mem.bit_offset + 1);
-            ++written;
-
-            // When the bit-offset is 0, break out of the inner loop
-            if (bitarray->in_mem.bit_offset == 0)
+            if (bitarray_append_bit_impl__mem_(bitarray, buffer[written]))
+                written++;
+            else
                 break;
+        }
+        else
+        {
+            const int64_t required_packed_size   = MIN(BYTE_FILLING_COUNT_(count - written), BUFFER_SIZE);
+            const int64_t max_bit_buffer_process = required_packed_size * BITS_IN_BYTE_;
+
+            int64_t bits_processed = 0;
+            memset(inter_buffer, 0, required_packed_size);
+
+            for (; bits_processed < max_bit_buffer_process; bits_processed++)
+            {
+                const bool value             = buffer[written + bits_processed];
+                const size_t container_index = BYTE_FILLING_COUNT_(bits_processed);
+
+                const bitarray_bitcontainer_t writing_offset    = (BITS_IN_BYTE_ - 1) - (bits_processed % BITS_IN_BYTE_);
+                const bitarray_bitcontainer_t to_be_written     = value << writing_offset;
+
+                inter_buffer[container_index] |= to_be_written;
+            }
+
+            vector_append_many(bitarray->in_mem.content, required_packed_size, (void*) inter_buffer);
+            written += bits_processed;
         }
     }
 
     return written;
+
+    #undef BUFFER_SIZE
 }
 
 int64_t
@@ -910,6 +917,8 @@ bitarray_read_bits_impl__io_(
     bool* const out
 )
 {
+    #define BUFFER_SIZE (1 * MEM_KB)
+
     // Prepare the proper reading offsets and acquire a pointer to the raw bitarray buffer
     const bitarray_length_t stream_bit_count = length - bitarray->buffered.bit_offset;
     const int64_t container_index            = BYTE_FILLING_COUNT_(index);
@@ -927,42 +936,37 @@ bitarray_read_bits_impl__io_(
         const int64_t stream_required_read_byte_count      = MIN(REQ_BYTE_COUNT_((int64_t)count), stream_remaining_byte_count);
 
         // Allocate a temp buffer and transfer bytes from stream to the in-mem buffer
-        uint8_t* const mem_buff = malloc(sizeof(uint8_t) * stream_required_read_byte_count);
-        if (mem_buff == NULL)
-            return -1;
+        uint8_t read_buffer[BUFFER_SIZE] = {0};
+        int64_t bytes_processed          = 0;
 
-        const size_t file_read_count = fread(
-            mem_buff,
-            sizeof(uint8_t),
-            stream_required_read_byte_count,
-            bitarray->buffered.file
-        );
-
-        if (file_read_count < (size_t) stream_required_read_byte_count)
+        while (bytes_processed < stream_required_read_byte_count)
         {
-            free(mem_buff);
-            return -1;
+            // Read from the file buffer into an in-mem buffer
+            const int64_t prefered_read_count = MIN(BUFFER_SIZE, stream_required_read_byte_count - bytes_processed);
+            const size_t actual_read_count    = fread(read_buffer, sizeof(uint8_t), prefered_read_count, bitarray->buffered.file);
+
+            if (actual_read_count <= 0)
+                break;
+
+            // Write from the in-mem buffer to the output buffer
+            for (size_t processed = 0;
+                BYTE_FILLING_COUNT_(processed) < actual_read_count &&
+                (bitarray_length_t) already_read < count;
+                processed++)
+            {
+                const uint8_t local_bit_offset       = (BITS_IN_BYTE_ - 1) - BIT_REST_COUNT_(starting_bit_offset + already_read);
+                const int64_t local_container_offset = BYTE_FILLING_COUNT_(processed);
+                const uint8_t container              = read_buffer[local_container_offset];
+                const bool    bit_value              = (container >> local_bit_offset) & 1;
+
+                out[already_read++] = bit_value;
+            }
+
+            bytes_processed += actual_read_count;
         }
 
         // Restore the stream cursor
         stream_towards(bitarray->buffered.file, initial_pos, SEEK_SET);
-
-        // Write from the in-mem buffer to the output buffer
-        for (;
-            (bitarray_length_t) already_read < count &&
-            BYTE_FILLING_COUNT_(already_read) < (int64_t)file_read_count;
-            already_read++)
-        {
-            const uint8_t local_bit_offset       = (BITS_IN_BYTE_ - 1) - BIT_REST_COUNT_(starting_bit_offset + already_read);
-            const int64_t local_container_offset = BYTE_FILLING_COUNT_(already_read);
-            const uint8_t container              = mem_buff[local_container_offset];
-            const bool    bit_value              = (container >> local_bit_offset) & 1;
-
-            out[already_read] = bit_value;
-        }
-
-        // Free the in-mem buffer
-        free(mem_buff);
     }
 
     // When available, read from the bitarray buffer to the output buffer
@@ -975,6 +979,8 @@ bitarray_read_bits_impl__io_(
     }
 
     return already_read;
+
+    #undef BUFFER_SIZE
 }
 
 bitarray_length_t
@@ -1040,9 +1046,7 @@ bitarray_read_file_impl__mem_(
         if (actual_read_amount <= 0)
             break;
 
-        for (size_t processed = 0; processed < actual_read_amount; processed++)
-            vector_append(bitarray->in_mem.content, (void*)&write_buffer[processed]);
-
+        vector_append_many(bitarray->in_mem.content, actual_read_amount, write_buffer);
         read_amount += actual_read_amount;
     }
 
@@ -1113,7 +1117,7 @@ bitarray_read_file_impl__io_(
     {
         const size_t prefered_read_bit_amount = MIN(remaining_bit_count, BUFFER_SIZE * BITS_IN_BYTE_);
         const size_t actual_read_byte_amount  = fread(write_buffer, sizeof(uint8_t),
-                                                      REQ_BYTE_COUNT_(prefered_read_bit_amount), fp);
+                                                      BYTE_FILLING_COUNT_(prefered_read_bit_amount), fp);
         const size_t write_byte_amount        = fwrite(write_buffer, sizeof(uint8_t),
                                                        actual_read_byte_amount, bitarray->buffered.file);
 

@@ -149,23 +149,26 @@ huffman_count_stream_table(
     FILE* const stream
 )
 {
+    #define BUFFER_SIZE (5 * MEM_KB)
+
+    uint8_t read_buffer[BUFFER_SIZE] = {0};
     huffman_node table[UINT8_MAX + 1] = {0};
 
-    int symbol = fgetc(stream);
+    do {
+        const size_t read = fread(read_buffer, sizeof(uint8_t), BUFFER_SIZE, stream);
+        if (read == 0)
+            break;
 
-    if (symbol == EOF)
-        return NULL;
+        for (size_t idx = 0; idx < read; idx++)
+        {
+            const uint8_t symbol = read_buffer[idx];
+            table[symbol].is_branching = false;
+            table[symbol].leaf.val = symbol;
+            table[symbol].leaf.count++;
+        }
+    } while (true);
 
-    table[symbol].is_branching = false;
-    table[symbol].leaf.val = (uint8_t)symbol;
-    table[symbol].leaf.count++;
-
-    while ((symbol = fgetc(stream)) != EOF)
-    {
-        table[symbol].is_branching = false;
-        table[symbol].leaf.val = (uint8_t)symbol;
-        table[symbol].leaf.count++;
-    }
+    #undef BUFFER_SIZE
 
     qsort(
         table,
@@ -1056,34 +1059,52 @@ compress_symbols_io_(
     int64_t* const out_processed
 )
 {
-    int64_t symbols_advanced = 0;
-    #define BUFFER_SIZE (5 * MEM_KB)
-    bool process_buffer[BUFFER_SIZE] = {0};
+    #define READ_BUFFER_SIZE    (2 * MEM_KB)
+    #define PROCESS_BUFFER_SIZE (8 * READ_BUFFER_SIZE)
+
+    int64_t symbols_advanced                 = 0;
+    uint8_t read_buffer[READ_BUFFER_SIZE]    = {0};
+    bool process_buffer[PROCESS_BUFFER_SIZE] = {0};
 
     bitarray_length_t read_into_process_buffer = 0;
-    int symbol = EOF;
 
-    while ((symbol = fgetc(in_stream)) != EOF)
-    {
-        int64_t processed = 0;
-        if (!compress_symbol_(flat_tree,
-            (uint8_t)symbol,
-            (process_buffer + read_into_process_buffer),
-            (BUFFER_SIZE - read_into_process_buffer),
-            &processed))
-        {
-            ungetc(symbol, in_stream);
+    do {
+        const size_t read = fread(read_buffer, sizeof(uint8_t), READ_BUFFER_SIZE, in_stream);
+        if (read == 0)
             break;
+
+        size_t bytes_left = read;
+
+        while (bytes_left > 0)
+        {
+            const uint8_t symbol = read_buffer[read-bytes_left];
+            int64_t processed = 0;
+            if (!compress_symbol_(flat_tree,
+                (uint8_t)symbol,
+                (process_buffer + read_into_process_buffer),
+                (PROCESS_BUFFER_SIZE - read_into_process_buffer),
+                &processed))
+            {
+                break;
+            }
+
+            read_into_process_buffer += processed;
+            symbols_advanced++;
+            bytes_left--;
         }
 
-        read_into_process_buffer += processed;
-        symbols_advanced++;
-    }
+        if (bytes_left > 0)
+        {
+            fseek(in_stream, - (long) bytes_left, SEEK_CUR);
+            break;
+        }
+    } while(true);
 
     *out_processed = bitarray_append_bits(out_bitarray, read_into_process_buffer, process_buffer);
     return symbols_advanced;
 
-    #undef BUFFER_SIZE
+    #undef PROCESS_BUFFER_SIZE
+    #undef READ_BUFFER_SIZE
 }
 
 // --- END LOCAL DEFINITIONS --- //
