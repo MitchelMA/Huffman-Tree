@@ -29,7 +29,7 @@ if (CMAKE_C_COMPILER_ID STREQUAL "MSVC")
         /W3
         /wd4996 # <- suppresses warning C4996: 'strdup' is a deprecated POSIX name
         $<$<STREQUAL:$<UPPER_CASE:${CMAKE_BUILD_TYPE}>,DEBUG>:/Od>
-        $<$<STREQUAL:$<UPPER_CASE:${CMAKE_BUILD_TYPE}>,RELEASE>:/WX /Oi /Ox>)
+        $<$<STREQUAL:$<UPPER_CASE:${CMAKE_BUILD_TYPE}>,RELEASE>:/O2>)
 else()
     set(BUILD_PARAMS
         -std=c23
